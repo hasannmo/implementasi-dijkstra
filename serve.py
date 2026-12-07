@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "api"))
 import _http  # noqa: E402
 import _lib  # noqa: E402
 import _simple_lib  # noqa: E402
+import admin as admin_api  # noqa: E402
 
 
 class H(SimpleHTTPRequestHandler):
@@ -32,7 +33,9 @@ class H(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/data":
-            return self._json(lambda _b: _lib.data_payload())
+            return _http.send_bytes(self, _http.to_bytes(_lib.data_payload()), cache="no-store")
+        if parsed.path == "/api/admin":
+            return admin_api.handle_get(self)
         if parsed.path == "/api/simple_data":
             return self._json(lambda _b: _simple_lib.data_payload())
         if parsed.path == "/api/steps":
@@ -50,6 +53,8 @@ class H(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == "/api/route":
             return self._json(_lib.route_payload)
+        if parsed.path == "/api/admin":
+            return admin_api.handle_post(self)
         self.send_error(404)
 
 

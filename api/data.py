@@ -18,4 +18,4 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if IMPORT_ERROR:
             return send_bytes(self, IMPORT_ERROR.encode("utf-8"), 500, "text/plain")
-        send_bytes(self, to_bytes(data_payload()), cache="public, s-maxage=3600")
+        send_bytes(self, to_bytes(data_payload()), cache="no-store")

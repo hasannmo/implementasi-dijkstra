@@ -30,6 +30,10 @@
     </nav>
 
     <div class="nav-right">
+      <button type="button" class="btn-ghost hide-mobile" id="admin-btn" data-open-admin>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        <span data-admin-btn-label>Mode Admin</span>
+      </button>
       <button type="button" class="btn-ghost hide-mobile" data-open-help>
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         Panduan
@@ -82,6 +86,26 @@
     <section class="mapwrap">
       <div id="map" role="application" aria-label="Peta interaktif kampus ITS"></div>
       <canvas id="explore"></canvas>
+      <div id="admin-bar" class="admin-bar" role="toolbar" aria-label="Editor peta admin" hidden>
+        <div class="admin-tools">
+          <button type="button" class="tool-btn active" data-tool="select" title="Pilih atau edit jalan / geser pin">Pilih</button>
+          <button type="button" class="tool-btn" data-tool="draw-click" title="Klik tiap titik belokan jalan">Gambar Klik</button>
+          <button type="button" class="tool-btn" data-tool="draw-free" title="Tahan kursor lalu gambar jalur langsung di peta">Gambar Bebas</button>
+          <button type="button" class="tool-btn" data-tool="add-lm" title="Klik peta untuk menambah node lokasi baru">Tambah Lokasi</button>
+        </div>
+        <div id="draw-actions" class="draw-actions" hidden>
+          <span id="draw-len" class="draw-len">0 m</span>
+          <button type="button" id="draw-undo" title="Hapus titik terakhir (Backspace)">Undo</button>
+          <button type="button" id="draw-done" class="primary" title="Selesai menggambar (Enter)">Selesai</button>
+          <button type="button" id="draw-cancel" title="Batalkan gambar (Esc)">Batal</button>
+        </div>
+        <div class="admin-pub">
+          <span id="admin-dirty" class="dirty-pill" hidden>Belum disimpan</span>
+          <button type="button" id="admin-save" class="primary">Simpan &amp; Publikasikan</button>
+          <button type="button" id="admin-discard" hidden>Batal Draf</button>
+          <button type="button" id="admin-logout">Keluar</button>
+        </div>
+      </div>
       <div id="pick-toast" class="pick-toast" role="status">Klik titik di peta untuk menetapkan posisi awal</div>
       <div id="loading" class="loading"><div class="spin"></div><p id="loadmsg">Memuat peta ITS…</p></div>
       <ul class="legend" aria-label="Legenda peta">
@@ -102,7 +126,7 @@
       <div class="side-tabs" role="tablist" aria-label="Detail inspeksi">
         <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab-target="route">Rute</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="algo">Antrean &amp; Tabel</button>
-        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="calib">Kalibrasi</button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="calib">Editor</button>
       </div>
 
       <div class="side-body">
@@ -126,7 +150,30 @@
 
         <div class="tab-panel" data-tab-panel="calib">
           <section class="panel-sec">
-            <h2>Kalibrasi Pin Peta</h2>
+            <h2>Editor Peta Global (Admin)</h2>
+            <div id="admin-auth-cta" class="calib-box">
+              <p class="hint">Masuk sebagai admin untuk menggambar jalan baru di peta (jarak otomatis sesuai jalur) serta menambah/mengubah node lokasi untuk semua pengguna.</p>
+              <div>
+                <button type="button" class="primary" data-open-admin>Masuk Mode Admin</button>
+              </div>
+            </div>
+            <div id="admin-panel" class="admin-panel" hidden>
+              <div class="admin-status-row">
+                <span id="admin-storage-badge" class="status-badge">Mode Lokal</span>
+                <span id="admin-version-info" class="hint"></span>
+              </div>
+              <div class="admin-subsec">
+                <h3>Jalan Kustom (<span id="cw-count">0</span>)</h3>
+                <ul id="cw-list" class="admin-list"></ul>
+              </div>
+              <div class="admin-subsec">
+                <h3>Lokasi Kustom (<span id="clm-count">0</span>)</h3>
+                <ul id="clm-list" class="admin-list"></ul>
+              </div>
+            </div>
+          </section>
+          <section class="panel-sec">
+            <h2>Kalibrasi Pin Lokal</h2>
             <div class="calib-box">
               <label class="calib-toggle">
                 <input type="checkbox" id="calib">
@@ -163,6 +210,10 @@
       <div>
         <div class="drawer-sec-title">Pengaturan</div>
         <div class="drawer-actions">
+          <button type="button" data-open-admin>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span data-admin-btn-label>Mode Admin</span>
+          </button>
           <button type="button" data-open-help>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             Panduan
@@ -206,8 +257,74 @@
     </div>
   </div>
 
+  <div id="admin-login-modal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="admin-login-title">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="admin-login-title">Masuk Mode Admin</h2>
+        <button id="admin-login-close" type="button" class="btn-icon" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="admin-login-form" class="modal-body">
+        <p class="hint" style="margin:0">Masukkan password admin untuk menggambar jalan baru dan mengelola node lokasi secara global.</p>
+        <p id="admin-local-hint" class="hint" hidden style="margin:0">Server lokal terdeteksi — password default: <code>admin123</code>.</p>
+        <label class="field">
+          <span>Password Admin</span>
+          <input type="password" id="admin-pw" autocomplete="current-password" required placeholder="Masukkan password">
+        </label>
+        <div id="admin-login-err" class="form-err" hidden></div>
+        <div class="modal-foot">
+          <button type="button" id="admin-login-cancel">Batal</button>
+          <button type="submit" class="primary" id="admin-login-submit">Masuk</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="admin-item-modal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="admin-item-title">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="admin-item-title">Detail Jalan Baru</h2>
+        <button id="admin-item-close" type="button" class="btn-icon" aria-label="Tutup">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="admin-item-form" class="modal-body">
+        <div id="item-dist-box" class="modal-card" hidden>
+          <span class="hint">Panjang jalur di peta:</span> <strong id="item-dist-val">0 m</strong>
+        </div>
+        <label class="field">
+          <span id="item-name-label">Nama Jalan</span>
+          <input type="text" id="item-name" maxlength="100" required placeholder="Contoh: Jalan Pintas Perpustakaan">
+        </label>
+        <label class="field" id="item-hw-wrap">
+          <span>Jenis Jalan</span>
+          <select id="item-hw">
+            <option value="footway">Jalur pejalan kaki</option>
+            <option value="path">Jalan setapak</option>
+            <option value="pedestrian">Area pejalan kaki</option>
+            <option value="steps">Tangga</option>
+            <option value="service">Jalan servis</option>
+            <option value="residential">Jalan lingkungan</option>
+            <option value="track">Jalan tanah</option>
+            <option value="cycleway">Jalur sepeda</option>
+          </select>
+        </label>
+        <label class="calib-toggle" id="item-safe-wrap" hidden>
+          <input type="checkbox" id="item-safe">
+          <span>Jadikan sebagai Lokasi Aman (Tujuan Evakuasi)</span>
+        </label>
+        <div class="modal-foot">
+          <button type="button" id="admin-item-cancel">Batal</button>
+          <button type="submit" class="primary">Terapkan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="/ui.js"></script>
   <script src="/app.js"></script>
+  <script src="/admin.js"></script>
 </body>
 </html>

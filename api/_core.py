@@ -32,6 +32,31 @@ def bearing(la1, lo1, la2, lo2):
     return (math.degrees(math.atan2(y, x)) + 360) % 360
 
 
+def polyline_length(points):
+    total = 0.0
+    for k in range(len(points) - 1):
+        total += haversine(points[k][0], points[k][1], points[k + 1][0], points[k + 1][1])
+    return total
+
+
+def project_to_segment(la, lo, la1, lo1, la2, lo2):
+    """Project (la, lo) onto segment (la1, lo1)-(la2, lo2); returns (proj_lat, proj_lon, dist_m, t)."""
+    m_lat = 111320.0
+    m_lon = 111320.0 * math.cos(math.radians(la))
+    x1, y1 = (lo1 - lo) * m_lon, (la1 - la) * m_lat
+    x2, y2 = (lo2 - lo) * m_lon, (la2 - la) * m_lat
+    dx, dy = x2 - x1, y2 - y1
+    denom = dx * dx + dy * dy
+    if denom <= 1e-12:
+        t = 0.0
+        pla, plo = la1, lo1
+    else:
+        t = max(0.0, min(1.0, -(x1 * dx + y1 * dy) / denom))
+        pla = la1 + t * (la2 - la1)
+        plo = lo1 + t * (lo2 - lo1)
+    return pla, plo, haversine(la, lo, pla, plo), t
+
+
 # ---------- Graf ----------
 def is_walkable(tags):
     if not tags or tags.get("highway") not in WALK_HIGHWAYS:
@@ -80,7 +105,9 @@ class Graph:
                 self.adj[a].append((b, w, wi))
                 self.adj[b].append((a, w, wi))   # pejalan kaki boleh dua arah
 
-        # komponen terhubung terbesar saja
+        self._recompute_components()
+
+    def _recompute_components(self):
         n = len(self.lat)
         self.comp = [-1] * n
         best, best_size, c = -1, 0, 0
@@ -101,6 +128,137 @@ class Graph:
             c += 1
         self.main, self.main_size, self.node_count = best, best_size, n
         self.edge_count = sum(len(a) for a in self.adj) // 2
+
+    def clone(self):
+        g = Graph.__new__(Graph)
+        g.idx_of = dict(self.idx_of)
+        g.osm_id = list(self.osm_id)
+        g.lat = list(self.lat)
+        g.lon = list(self.lon)
+        g.adj = [list(a) for a in self.adj]
+        g.ways = list(self.ways)
+        g.comp = list(self.comp)
+        g.main = self.main
+        g.main_size = self.main_size
+        g.node_count = self.node_count
+        g.edge_count = self.edge_count
+        return g
+
+    def _add_node(self, la, lo):
+        i = len(self.lat)
+        self.osm_id.append(-(100000 + i))
+        self.lat.append(la)
+        self.lon.append(lo)
+        self.adj.append([])
+        return i
+
+    def _find_nearest_segment(self, la, lo, exclude_nodes, radius_m):
+        pad_lat = (radius_m / 111320.0) * 1.5
+        pad_lon = pad_lat / max(0.2, math.cos(math.radians(la)))
+        best = None
+        for u in range(len(self.lat)):
+            if u in exclude_nodes:
+                continue
+            ula, ulo = self.lat[u], self.lon[u]
+            for v, _, wi in self.adj[u]:
+                if v <= u or v in exclude_nodes:
+                    continue
+                vla, vlo = self.lat[v], self.lon[v]
+                if max(ula, vla) + pad_lat < la or min(ula, vla) - pad_lat > la:
+                    continue
+                if max(ulo, vlo) + pad_lon < lo or min(ulo, vlo) - pad_lon > lo:
+                    continue
+                pla, plo, dm, t = project_to_segment(la, lo, ula, ulo, vla, vlo)
+                if dm <= radius_m and (best is None or dm < best[0]):
+                    best = (dm, u, v, wi, pla, plo, t)
+        return best
+
+    def _remove_one_edge(self, u, v, wi):
+        adj_u = self.adj[u]
+        for idx_e, (to, _, ewi) in enumerate(adj_u):
+            if to == v and ewi == wi:
+                adj_u.pop(idx_e)
+                break
+
+    def _connect_vertex_to_graph(self, v_idx, exclude_nodes, radius_m, link_wi):
+        la, lo = self.lat[v_idx], self.lon[v_idx]
+        hit = self._find_nearest_segment(la, lo, exclude_nodes, radius_m)
+        if not hit:
+            return False
+        dm, u, v, orig_wi, pla, plo, t = hit
+        if t <= 0.08 or haversine(pla, plo, self.lat[u], self.lon[u]) <= 3.0:
+            w = max(0.1, haversine(la, lo, self.lat[u], self.lon[u]))
+            self.adj[v_idx].append((u, w, link_wi))
+            self.adj[u].append((v_idx, w, link_wi))
+            return True
+        if t >= 0.92 or haversine(pla, plo, self.lat[v], self.lon[v]) <= 3.0:
+            w = max(0.1, haversine(la, lo, self.lat[v], self.lon[v]))
+            self.adj[v_idx].append((v, w, link_wi))
+            self.adj[v].append((v_idx, w, link_wi))
+            return True
+
+        # Split edge (u, v) at projected junction point
+        j = self._add_node(pla, plo)
+        self._remove_one_edge(u, v, orig_wi)
+        self._remove_one_edge(v, u, orig_wi)
+        wu = max(0.1, haversine(self.lat[u], self.lon[u], pla, plo))
+        wv = max(0.1, haversine(pla, plo, self.lat[v], self.lon[v]))
+        self.adj[u].append((j, wu, orig_wi))
+        self.adj[j].append((u, wu, orig_wi))
+        self.adj[j].append((v, wv, orig_wi))
+        self.adj[v].append((j, wv, orig_wi))
+        wj = max(0.1, dm)
+        self.adj[v_idx].append((j, wj, link_wi))
+        self.adj[j].append((v_idx, wj, link_wi))
+        return True
+
+    def apply_custom_ways(self, custom_ways, endpoint_snap_m=22.0, mid_snap_m=12.0):
+        """Merge custom drawn polylines with Haversine weights and auto-snap/edge-splitting."""
+        way_nodes_map = {}
+        way_meta = {}
+        for cw in custom_ways or []:
+            wid = cw["id"]
+            raw_pts = cw.get("points") or []
+            pts = []
+            for p in raw_pts:
+                la, lo = float(p[0]), float(p[1])
+                if not pts or haversine(pts[-1][0], pts[-1][1], la, lo) >= 0.5:
+                    pts.append((la, lo))
+            if len(pts) < 2:
+                way_meta[wid] = {"lengthM": 0.0, "connected": False}
+                continue
+
+            name = (cw.get("name") or "").strip()
+            hw = cw.get("hw") or "footway"
+            wi = len(self.ways)
+            self.ways.append({
+                "id": wid,
+                "name": name or None,
+                "hw": hw,
+                "label": name or HW_LABEL.get(hw, "jalur pejalan kaki"),
+                "custom": True,
+            })
+
+            nodes = [self._add_node(la, lo) for la, lo in pts]
+            for k in range(len(nodes) - 1):
+                a, b = nodes[k], nodes[k + 1]
+                w = max(0.1, haversine(self.lat[a], self.lon[a], self.lat[b], self.lon[b]))
+                self.adj[a].append((b, w, wi))
+                self.adj[b].append((a, w, wi))
+
+            own_nodes = set(nodes)
+            last_k = len(nodes) - 1
+            for k, ni in enumerate(nodes):
+                rad = endpoint_snap_m if (k == 0 or k == last_k) else mid_snap_m
+                self._connect_vertex_to_graph(ni, own_nodes, rad, wi)
+
+            way_nodes_map[wid] = nodes
+            way_meta[wid] = {"lengthM": round(polyline_length(pts), 1), "connected": False}
+
+        self._recompute_components()
+        for wid, nodes in way_nodes_map.items():
+            way_meta[wid]["connected"] = any(self.comp[ni] == self.main for ni in nodes)
+        return way_meta
 
     def nearest(self, la, lo):
         k = math.cos(math.radians(la))

@@ -20,8 +20,34 @@
   const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* abaikan */ } };
 
-  let map, LM = [], META = {}, START = null, run = null, idx = 0, raf = null, cache = null, picking = false, seq = 0;
-  const layers = { lm: [], route: [], startMk: null };
+  let map, LM = [], CUSTOM_WAYS = [], OVERLAY = null, META = {}, START = null, run = null, idx = 0, raf = null, cache = null, picking = false, seq = 0;
+  const ADMIN = {
+    active: false,
+    draft: null,
+    selectedWayId: null,
+    onPinDrag: null,
+    onSafeToggle: null,
+    onWayClick: null,
+    onDraftMeta: null,
+  };
+  const layers = { lm: [], customWays: [], route: [], startMk: null };
+
+  function haversine(la1, lo1, la2, lo2) {
+    const R = 6371008.8;
+    const toRad = d => d * Math.PI / 180;
+    const p1 = toRad(la1), p2 = toRad(la2);
+    const dp = p2 - p1, dl = toRad(lo2 - lo1);
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  function polylineLength(pts) {
+    let total = 0;
+    for (let k = 0; k < pts.length - 1; k++) {
+      total += haversine(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]);
+    }
+    return total;
+  }
 
   // ---------- API ----------
   async function api(path, body) {
@@ -32,15 +58,44 @@
     return r.json();
   }
 
-  async function loadData() {
-    const d = await api("/api/data");
-    META = d.meta;
+  function applyServerData(d, keepStart) {
+    META = d.meta || {};
+    CUSTOM_WAYS = d.customWays || [];
+    OVERLAY = d.overlay || null;
     const pos = lsGet("dijkstra-its:pos", {}), safe = lsGet("dijkstra-its:safe", {});
-    LM = d.landmarks.map(l => {
-      if (pos[l.id]) { l.lat = pos[l.id][0]; l.lon = pos[l.id][1]; l.source = "manual"; }
-      if (safe[l.id] !== undefined) l.safe = !!safe[l.id];
+    LM = (d.landmarks || []).map(l => {
+      if (!ADMIN.active && !l.custom && l.source !== "admin" && pos[l.id]) {
+        l.lat = pos[l.id][0]; l.lon = pos[l.id][1]; l.source = "manual";
+      }
+      if (!ADMIN.active && safe[l.id] !== undefined) l.safe = !!safe[l.id];
       return l;
     });
+    updateSrcInfo();
+    fillSelect();
+    if (keepStart && START && START.lmId != null) {
+      const found = LM.find(x => x.id === START.lmId);
+      if (found) setStartLandmark(found.id);
+      else setStartLandmark(LM[0] ? LM[0].id : 1);
+    } else if (keepStart && START) {
+      $("start").value = "custom";
+    }
+    renderCustomWays();
+    renderMarkers();
+  }
+
+  function updateSrcInfo() {
+    const nOsm = LM.filter(l => l.source === "osm").length;
+    const cw = (ADMIN.draft ? ADMIN.draft.customWays : CUSTOM_WAYS).length;
+    const clm = LM.filter(l => l.custom).length;
+    $("srcinfo").innerHTML =
+      `<b>${(META.nodes || 0).toLocaleString("id")}</b> simpul · <b>${(META.edges || 0).toLocaleString("id")}</b> ruas OSM · ` +
+      `<b>${nOsm}/${LM.length - clm}</b> pin cocok OSM` +
+      (cw || clm ? ` · <b>${cw}</b> jalan kustom, <b>${clm}</b> lokasi kustom.` : ".");
+  }
+
+  async function loadData() {
+    const d = await api("/api/data");
+    applyServerData(d, false);
   }
 
   // ---------- Peta ----------
@@ -74,20 +129,59 @@
     return L.divIcon({ className: "", html: `<div class="pin ${cls}">${text}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
   }
 
+  function renderCustomWays() {
+    layers.customWays.forEach(l => l.remove()); layers.customWays = [];
+    const list = ADMIN.draft ? ADMIN.draft.customWays : CUSTOM_WAYS;
+    for (const cw of list) {
+      if (!cw.points || cw.points.length < 2) continue;
+      const selected = ADMIN.active && ADMIN.selectedWayId === cw.id;
+      const disconnected = cw.connected === false;
+      const lenM = cw.lengthM != null ? cw.lengthM : Math.round(polylineLength(cw.points));
+      const color = selected ? "#f5b82e" : (disconnected ? "#d62828" : "#0a6873");
+      const line = L.polyline(cw.points, {
+        color,
+        weight: selected ? 6 : 4,
+        opacity: selected ? 1 : 0.85,
+        dashArray: selected ? undefined : "7 5",
+        lineCap: "round",
+        lineJoin: "round",
+        interactive: ADMIN.active,
+      }).addTo(map);
+      const label = esc(cw.name || "Jalan Kustom");
+      const status = disconnected ? " (belum tersambung)" : "";
+      line.bindTooltip(`${label} · ${fmtM(lenM)}${status}`, { sticky: true });
+      if (ADMIN.active) {
+        line.on("click", e => {
+          if (ADMIN.onWayClick) {
+            L.DomEvent.stopPropagation(e);
+            ADMIN.onWayClick(cw.id);
+          }
+        });
+      }
+      layers.customWays.push(line);
+    }
+  }
+
   function renderMarkers() {
     layers.lm.forEach(m => m.remove()); layers.lm = [];
-    const calib = $("calib").checked;
+    const calib = $("calib").checked || ADMIN.active;
     for (const l of LM) {
       const dest = run && run.found && idx === run.events.length && run.dest.id === l.id;
+      const cls = (l.safe ? "safe " : "") + (l.custom ? "custom " : "") + (dest ? "dest" : "");
       const m = L.marker([l.lat, l.lon], {
-        icon: pinIcon((l.safe ? "safe " : "") + (dest ? "dest" : ""), l.id),
+        icon: pinIcon(cls.trim(), l.id),
         draggable: calib, zIndexOffset: dest ? 500 : 0, keyboard: false
       }).addTo(map);
-      m.bindTooltip(`${l.id} · ${esc(l.name)}${l.safe ? " (aman)" : ""}`, { direction: "top", offset: [0, -12] });
+      m.bindTooltip(`${l.id} · ${esc(l.name)}${l.safe ? " (aman)" : ""}${l.custom ? " · kustom" : ""}`, { direction: "top", offset: [0, -12] });
       m.on("dragend", () => {
-        const p = m.getLatLng(); l.lat = p.lat; l.lon = p.lng; l.source = "manual";
+        const p = m.getLatLng();
+        if (ADMIN.active && ADMIN.onPinDrag) {
+          ADMIN.onPinDrag(l, p.lat, p.lng);
+          return;
+        }
+        l.lat = p.lat; l.lon = p.lng; l.source = "manual";
         const pos = lsGet("dijkstra-its:pos", {}); pos[l.id] = [l.lat, l.lon]; lsSet("dijkstra-its:pos", pos);
-        if (START.lmId === l.id) { START.lat = l.lat; START.lon = l.lon; }
+        if (START && START.lmId === l.id) { START.lat = l.lat; START.lon = l.lon; }
         restart(false);
       });
       layers.lm.push(m);
@@ -124,11 +218,20 @@
   async function compute() {
     const my = ++seq;
     $("res").innerHTML = `<span class="mut">Menghitung rute…</span>`;
-    const positions = {}, safe = {};
-    LM.forEach(l => { safe[l.id] = l.safe; if (l.source === "manual") positions[l.id] = [l.lat, l.lon]; });
+    const payload = { start: { lat: START.lat, lon: START.lon, lmId: START.lmId } };
+    if (ADMIN.draft) {
+      payload.draftCustomWays = ADMIN.draft.customWays;
+      payload.draftCustomLandmarks = ADMIN.draft.customLandmarks;
+      payload.draftLandmarkOverrides = ADMIN.draft.landmarkOverrides;
+    } else {
+      const positions = {}, safe = {};
+      LM.forEach(l => { safe[l.id] = l.safe; if (l.source === "manual") positions[l.id] = [l.lat, l.lon]; });
+      payload.positions = positions;
+      payload.safe = safe;
+    }
     let r;
     try {
-      r = await api("/api/route", { start: { lat: START.lat, lon: START.lon, lmId: START.lmId }, positions, safe });
+      r = await api("/api/route", payload);
     } catch (e) {
       if (my === seq) $("res").innerHTML = `<span class="bad">Gagal menghitung rute.</span><div class="msg">${esc(e.message)}</div>`;
       return false;
@@ -137,6 +240,14 @@
     run = r; cache = null;
     run.events = r.events;
     idx = run.events.length;
+    if (r.draftWayMeta && ADMIN.draft) {
+      ADMIN.draft.customWays.forEach(cw => {
+        const m = r.draftWayMeta[cw.id];
+        if (m) { cw.lengthM = m.lengthM; cw.connected = m.connected; }
+      });
+      renderCustomWays();
+      if (ADMIN.onDraftMeta) ADMIN.onDraftMeta(r.draftWayMeta);
+    }
     renderMarkers();
     renderAll();
     return true;
@@ -377,7 +488,13 @@
     $("tb").addEventListener("change", e => {
       const id = e.target.dataset && e.target.dataset.safe;
       if (!id) return;
-      const l = LM.find(x => x.id === +id); l.safe = e.target.checked;
+      const l = LM.find(x => x.id === +id);
+      if (!l) return;
+      l.safe = e.target.checked;
+      if (ADMIN.active && ADMIN.onSafeToggle) {
+        ADMIN.onSafeToggle(l, l.safe);
+        return;
+      }
       const s = lsGet("dijkstra-its:safe", {}); s[l.id] = l.safe; lsSet("dijkstra-its:safe", s);
       restart(false);
     });
@@ -410,10 +527,6 @@
     try {
       $("loadmsg").textContent = "Memuat data jalan di server…";
       await loadData();
-      const nOsm = LM.filter(l => l.source === "osm").length;
-      $("srcinfo").innerHTML =
-        `<b>${META.nodes.toLocaleString("id")}</b> simpul · <b>${META.edges.toLocaleString("id")}</b> ruas OSM · <b>${nOsm}/${LM.length}</b> pin cocok OSM.`;
-      fillSelect();
       setStartLandmark(1);
       $("loading").classList.add("hide");
       await restart(true);
@@ -422,6 +535,35 @@
         `Pastikan <code>api/_data/osm-its.json</code> ada (jalankan <code>python scripts/fetch_osm.py</code>) lalu deploy ulang / jalankan ulang <code>python serve.py</code>.`);
     }
   }
+
+  function cancelPicking() {
+    picking = false;
+    $("pick").classList.remove("on");
+    const toast = $("pick-toast"); if (toast) toast.classList.remove("show");
+    if (map) map.getContainer().style.cursor = "";
+  }
+
+  window.EvakuasiApp = {
+    getMap: () => map,
+    getLandmarks: () => LM,
+    setLandmarks: next => { LM = next; },
+    getStart: () => START,
+    setStartLandmark,
+    getCustomWays: () => CUSTOM_WAYS,
+    getOverlay: () => OVERLAY,
+    getMeta: () => META,
+    setAdminState: patch => { Object.assign(ADMIN, patch); },
+    applyServerData,
+    renderCustomWays,
+    renderMarkers,
+    fillSelect,
+    updateSrcInfo,
+    restart,
+    cancelPicking,
+    haversine,
+    polylineLength,
+    fmtM,
+  };
 
   boot();
 })();

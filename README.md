@@ -20,8 +20,13 @@ Implementasi algoritma **Dijkstra** untuk mencari rute evakuasi terpendek menuju
    - **Kartu Ringkasan** menampilkan tujuan aman terdekat, total jarak, dan estimasi waktu jalan kaki.
    - **Tab Rute** berisi petunjuk arah jalan kaki (klik langkah untuk memfokuskan peta).
    - **Tab Antrean & Tabel** menampilkan *Priority Queue* dan tabel jarak (Anda juga dapat mencentang/mengubah status **Aman** tiap lokasi).
-   - **Tab Kalibrasi** memungkinkan Anda menggeser pin gedung di peta dan mengekspornya ke `landmarks.json`.
-4. **Tema & Panduan**: Gunakan tombol **Panduan** atau ikon **Tema (Terang/Gelap)** di navbar (atau melalui menu **Hamburger** di layar kecil).
+   - **Tab Editor** memungkinkan Anda masuk **Mode Admin** (menggambar jalan baru & menambah/mengubah node lokasi secara global) atau mengkalibrasi pin secara lokal.
+4. **Mode Admin (Peta Nyata OSM)**:
+   - Klik **Mode Admin** di navbar lalu masukkan password admin.
+   - Gunakan **Gambar Klik** (klik tiap belokan) atau **Gambar Bebas** (tahan kursor dan gambar langsung di peta) — jarak dihitung otomatis dari koordinat peta (*haversine*) dan jalan otomatis tersambung ke jaringan OSM terdekat untuk Dijkstra.
+   - Gunakan **Tambah Lokasi** untuk menambah node lokasi baru dan menandai status **Aman**.
+   - Klik **Simpan & Publikasikan** agar perubahan langsung aktif untuk semua pengguna.
+5. **Tema & Panduan**: Gunakan tombol **Panduan** atau ikon **Tema (Terang/Gelap)** di navbar (atau melalui menu **Hamburger** di layar kecil).
 
 ## Struktur Proyek
 
@@ -37,7 +42,9 @@ implementasi-dijkstra/
 │   ├── _dijkstra.py                    # Algoritma Dijkstra graf sederhana & mode CLI
 │   ├── _http.py                        # Helper respons HTTP & serialisasi JSON
 │   ├── _lib.py                         # State & payload API untuk mode OSM
+│   ├── _overlay.py                     # Penyimpanan overlay global (Upstash Redis / JSON) & auth admin
 │   ├── _simple_lib.py                  # State & payload API untuk mode graf sederhana
+│   ├── admin.py                        # GET / POST /api/admin (login & simpan overlay global)
 │   ├── data.py                         # GET /api/data
 │   ├── route.py                        # POST /api/route
 │   ├── simple_data.py                  # GET /api/simple_data
@@ -45,6 +52,7 @@ implementasi-dijkstra/
 ├── public/
 │   ├── index.html                      # Halaman utama (Peta Nyata OSM)
 │   ├── app.js                          # Logika peta Leaflet, kanvas eksplorasi, & UI OSM
+│   ├── admin.js                        # Editor Mode Admin (gambar jalan klik/freehand & node lokasi)
 │   ├── style.css                       # Styling khusus mode OSM
 │   ├── design-system.css               # Design system terpadu (tipografi, palet, komponen)
 │   ├── ui.js                           # Logika UI bersama (tema, drawer, modal, tab)
@@ -96,7 +104,14 @@ python3 api/_dijkstra.py 1
 
 ## Endpoint API
 
-- `GET /api/data` — Daftar landmark dan metadata graf OSM.
+- `GET /api/data` — Daftar landmark, jalan kustom, dan metadata graf OSM.
 - `POST /api/route` — Menghitung rute terpendek Dijkstra pada graf OSM beserta langkah eksplorasi dan petunjuk belok.
+- `GET /api/admin` & `POST /api/admin` — Status sesi, login/logout admin, serta penyimpanan perubahan jalan/lokasi secara global.
 - `GET /api/simple_data` — Daftar lokasi dan graf berbobot 18 simpul.
 - `GET /api/steps?start=<kode>` — Seluruh tahapan eksekusi Dijkstra pada graf sederhana dari simpul `start`.
+
+## Konfigurasi Mode Admin di Vercel
+
+1. Hubungkan **Upstash Redis** dari **Vercel Marketplace / Storage** ke proyek Anda (otomatis mengisi `UPSTASH_REDIS_REST_URL` & `UPSTASH_REDIS_REST_TOKEN` atau `KV_REST_API_*`).
+2. Tambahkan Environment Variable **`ADMIN_PASSWORD`** (dan opsional `ADMIN_SECRET`) di pengaturan proyek Vercel, lalu redeploy.
+3. Saat menjalankan secara lokal dengan `python3 serve.py` tanpa Redis, perubahan admin otomatis disimpan di `api/_data/custom-overlay.json` dengan password default `admin123`.
