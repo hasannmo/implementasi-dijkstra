@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlparse
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "api"))
+import _http  # noqa: E402
 import _lib  # noqa: E402
 import _simple_lib  # noqa: E402
 
@@ -20,21 +21,13 @@ class H(SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=os.path.join(ROOT, "public"), **k)
 
-    def _send_bytes(self, data, code=200, ctype="application/json"):
-        self.send_response(code)
-        self.send_header("Content-Type", ctype + "; charset=utf-8")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
     def _json(self, fn):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             body = json.loads(self.rfile.read(n) or b"{}") if n else {}
-            data, code, ct = _lib.to_bytes(fn(body)), 200, "application/json"
+            _http.send_bytes(self, _http.to_bytes(fn(body)))
         except Exception:  # noqa: BLE001
-            data, code, ct = traceback.format_exc().encode("utf-8"), 500, "text/plain"
-        self._send_bytes(data, code, ct)
+            _http.send_bytes(self, traceback.format_exc().encode("utf-8"), 500, "text/plain")
 
     def do_GET(self):
         parsed = urlparse(self.path)
@@ -46,10 +39,11 @@ class H(SimpleHTTPRequestHandler):
             query = parse_qs(parsed.query)
             try:
                 start = int(query["start"][0])
-                assert start in _simple_lib.GRAPH
-            except Exception:
-                return self._send_bytes(json.dumps({"error": "start tidak valid"}).encode("utf-8"), 400)
-            return self._send_bytes(_simple_lib.to_bytes(_simple_lib.steps_payload(start)))
+                if start not in _simple_lib.GRAPH:
+                    raise ValueError("start node not in graph")
+            except (KeyError, IndexError, ValueError):
+                return _http.send_bytes(self, _http.to_bytes({"error": "start tidak valid"}), 400)
+            return _http.send_bytes(self, _http.to_bytes(_simple_lib.steps_payload(start)))
         super().do_GET()
 
     def do_POST(self):
