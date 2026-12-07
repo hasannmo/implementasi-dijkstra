@@ -192,11 +192,15 @@ function renderTable(s) {
 function renderResult(s) {
   if (s.type === "done") {
     $("res").innerHTML =
-      `Tujuan Aman: ${LOC[s.cur][0]}<br>` +
-      `Total Jarak: ${s.dist[s.cur]} m<br>` +
-      `Rute: ${s.path.map(n => LOC[n][0]).join(" -> ")}`;
+      `<div class="ok">Tujuan Aman: ${LOC[s.cur][0]}</div>` +
+      `<div class="big">${s.dist[s.cur]} m</div>` +
+      `<div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px">Rute: ${s.path.map(n => LOC[n][0]).join(" → ")}</div>`;
+  } else if (s.type === "fail") {
+    $("res").innerHTML = `<span class="bad">Tidak ada jalur menuju lokasi aman.</span>`;
   } else {
-    $("res").textContent = s.type === "fail" ? "Tidak ada jalur menuju lokasi aman." : "";
+    $("res").innerHTML =
+      `<div style="font-size:12px;color:var(--text-muted)">Asal: <b>${LOC[startNode][0]}</b></div>` +
+      `<div>Simulasi berjalan… tekan <b>Berikutnya</b> atau <b>Putar</b>.</div>`;
   }
 }
 
@@ -223,12 +227,12 @@ function go(delta) {
 function stopPlay() {
   clearInterval(timer);
   timer = null;
-  $("play").textContent = "▶ Putar";
+  $("play").textContent = "Putar";
 }
 
 function startPlay() {
   if (idx === steps.length - 1) idx = 0;
-  $("play").textContent = "⏸ Jeda";
+  $("play").textContent = "Jeda";
   timer = setInterval(() => go(1), SPEED_MS[$("spd").value]);
 }
 

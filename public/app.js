@@ -54,6 +54,7 @@
     map.on("click", e => {
       if (!picking) return;
       picking = false; $("pick").classList.remove("on");
+      const toast = $("pick-toast"); if (toast) toast.classList.remove("show");
       map.getContainer().style.cursor = "";
       setStartPoint(e.latlng.lat, e.latlng.lng, "Titik di peta");
     });
@@ -358,8 +359,10 @@
     $("pick").addEventListener("click", () => {
       picking = !picking;
       $("pick").classList.toggle("on", picking);
+      const toast = $("pick-toast"); if (toast) toast.classList.toggle("show", picking);
       map.getContainer().style.cursor = picking ? "crosshair" : "";
     });
+    window.addEventListener("resize", () => { if (map) map.invalidateSize(); });
     $("gps").addEventListener("click", () => {
       if (!navigator.geolocation) return alert("Perangkat tidak mendukung geolokasi.");
       navigator.geolocation.getCurrentPosition(
