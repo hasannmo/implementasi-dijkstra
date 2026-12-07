@@ -3,12 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Evakuasi ITS — Simulasi Dijkstra (Graf Sederhana)</title>
+  <title>Evakuasi ITS — Graf Sederhana</title>
   <link rel="stylesheet" href="/design-system.css">
   <link rel="stylesheet" href="/simple/style.css">
 </head>
 <body>
-  <!-- Navbar -->
   <header class="navbar">
     <div class="nav-left">
       <button id="menu-toggle" class="hamburger" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="nav-drawer">
@@ -19,8 +18,7 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
         </span>
         <span class="brand-text">
-          <span class="brand-title">Evakuasi Kampus ITS</span>
-          <span class="brand-sub">Visualisasi Graf 18 Simpul · Algoritma Dijkstra</span>
+          <span class="brand-title">Evakuasi ITS</span>
         </span>
       </a>
     </div>
@@ -44,48 +42,42 @@
     </div>
   </header>
 
-  <!-- First-Arrival Onboarding Strip -->
-  <div id="guide-banner" class="guide-banner" role="region" aria-label="Panduan singkat">
-    <div class="guide-steps">
-      <div class="guide-step"><span class="guide-num">1</span><span><strong>Pilih Simpul Asal</strong> dari daftar lokasi kampus (1–18).</span></div>
-      <div class="guide-step"><span class="guide-num">2</span><span><strong>Jalankan Langkah</strong> menggunakan <em>Berikutnya</em> atau <em>Putar</em> untuk mengamati relaksasi sisi.</span></div>
-      <div class="guide-step"><span class="guide-num">3</span><span><strong>Amati Antrean &amp; Tabel</strong> di panel kanan sampai simpul aman (hijau) tercapai.</span></div>
-    </div>
-    <button id="guide-close" class="guide-close" type="button">Mengerti</button>
-  </div>
-
-  <!-- Action Toolbar -->
   <section class="toolbar" aria-label="Kontrol simulasi">
     <div class="ctrl-group">
-      <span class="ctrl-label">Asal</span>
       <select id="start" aria-label="Pilih simpul asal"></select>
     </div>
 
     <div class="ctrl-group">
-      <span class="ctrl-label">Simulasi</span>
-      <button id="reset" type="button" title="Ulangi dari langkah 0">Reset</button>
-      <button id="prev" type="button" title="Satu langkah mundur">Mundur</button>
-      <button id="play" type="button" class="primary" title="Putar atau jeda animasi">Putar</button>
-      <button id="next" type="button" title="Satu langkah maju">Berikutnya</button>
+      <div class="transport" role="group" aria-label="Kontrol langkah Dijkstra">
+        <button id="reset" type="button" title="Reset ke langkah 0" aria-label="Reset">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+        </button>
+        <button id="prev" type="button" title="Langkah sebelumnya" aria-label="Mundur">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="play" type="button" class="primary" title="Putar atau jeda animasi">Putar</button>
+        <button id="next" type="button" title="Langkah berikutnya" aria-label="Berikutnya">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </div>
       <label class="speed-wrap" title="Kecepatan animasi">
-        <span>Kecepatan</span>
+        <span>Cepat</span>
         <input type="range" id="spd" min="1" max="5" value="3">
       </label>
-      <span id="cnt" class="count-pill">Langkah 0 / 0</span>
+      <span id="cnt" class="count-pill">0 / 0</span>
     </div>
   </section>
 
-  <!-- Main Workspace -->
   <main class="layout">
     <section class="mapwrap">
       <div class="map-stage">
         <svg id="svg" viewBox="0 0 800 620" role="img" aria-label="Graf lokasi kampus ITS"></svg>
       </div>
       <ul class="legend" aria-label="Legenda graf">
-        <li><i class="d" style="background:var(--accent-origin)"></i>Asal / Terjangkau</li>
-        <li><i class="d" style="background:var(--accent-safe)"></i>Lokasi Aman</li>
-        <li><i class="d" style="background:var(--accent-frontier)"></i>Sedang Diproses</li>
-        <li><i class="l" style="background:var(--accent-route)"></i>Rute Akhir</li>
+        <li><i class="d" style="background:var(--accent-origin)"></i>Asal</li>
+        <li><i class="d" style="background:var(--accent-safe)"></i>Aman</li>
+        <li><i class="d" style="background:var(--accent-frontier)"></i>Proses</li>
+        <li><i class="l" style="background:var(--accent-route)"></i>Rute</li>
       </ul>
     </section>
 
@@ -96,17 +88,17 @@
       </div>
 
       <div class="side-tabs" role="tablist" aria-label="Inspeksi algoritma">
-        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab-target="queue">Antrean &amp; Tabel Jarak</button>
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab-target="queue">Antrean &amp; Tabel</button>
       </div>
 
       <div class="side-body">
         <div class="tab-panel active" data-tab-panel="queue">
           <section class="panel-sec">
-            <h2>Antrean Prioritas (Jarak, Simpul)</h2>
+            <h2>Antrean Prioritas</h2>
             <div id="pq" class="pq"></div>
           </section>
           <section class="panel-sec">
-            <h2>Tabel Jarak &amp; Predecessor</h2>
+            <h2>Tabel Jarak</h2>
             <div class="tw"><table id="tb"></table></div>
           </section>
         </div>
@@ -114,29 +106,28 @@
     </aside>
   </main>
 
-  <!-- Hamburger Drawer -->
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
   <aside id="nav-drawer" class="drawer" aria-hidden="true" aria-label="Menu navigasi">
     <div class="drawer-head">
-      <span class="brand-title">Menu Navigasi</span>
+      <span class="brand-title">Menu</span>
       <button id="drawer-close" type="button" class="btn-icon" aria-label="Tutup menu">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="drawer-body">
       <div>
-        <div class="drawer-sec-title">Mode Simulasi</div>
+        <div class="drawer-sec-title">Mode</div>
         <nav class="drawer-nav">
           <a href="/" class="drawer-link"><span>Peta Nyata (OSM)</span><span>Jalan Asli</span></a>
           <a href="/simple/" class="drawer-link active"><span>Graf Sederhana</span><span>Aktif</span></a>
         </nav>
       </div>
       <div>
-        <div class="drawer-sec-title">Bantuan &amp; Tampilan</div>
+        <div class="drawer-sec-title">Pengaturan</div>
         <div class="drawer-actions">
           <button type="button" data-open-help>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            Cara Kerja &amp; Panduan
+            Panduan
           </button>
           <button type="button" data-theme-toggle>
             <svg data-icon-sun width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -148,27 +139,26 @@
     </div>
   </aside>
 
-  <!-- Help Modal -->
   <div id="help-modal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="help-title">Panduan Mode Graf Sederhana</h2>
+        <h2 id="help-title">Panduan Graf Sederhana</h2>
         <button id="help-close" type="button" class="btn-icon" aria-label="Tutup panduan">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <div class="modal-body">
         <div class="modal-card">
-          <h3>Apa yang ditampilkan di mode ini?</h3>
-          <p style="margin:0">Mode ini menyederhanakan kampus ITS menjadi <strong>18 simpul</strong> dan sisi berbobot (meter) agar proses algoritma Dijkstra—mulai dari inisialisasi, pengambilan simpul terkecil dari <em>Priority Queue</em>, hingga pembaruan jarak—mudah diamati langkah demi langkah.</p>
+          <h3>Tentang Mode Ini</h3>
+          <p style="margin:0">Visualisasi graf abstrak <strong>18 simpul</strong> kampus ITS untuk mengamati cara kerja algoritma Dijkstra langkah demi langkah.</p>
         </div>
         <div class="modal-card">
-          <h3>Arti Warna Pada Graf</h3>
+          <h3>Arti Warna</h3>
           <ul>
-            <li><strong>Biru:</strong> Simpul asal atau simpul yang sudah masuk jangkauan.</li>
-            <li><strong>Oranye:</strong> Simpul yang sedang diproses &amp; sisi yang diperbarui (relaksasi).</li>
-            <li><strong>Hijau:</strong> Lokasi aman tujuan evakuasi (Sirkuit ITS, Stadion ITS, Taman Alumni).</li>
-            <li><strong>Garis Merah:</strong> Rute evakuasi terpendek yang ditemukan.</li>
+            <li><strong>Biru:</strong> Simpul asal atau sudah dijangkau.</li>
+            <li><strong>Oranye:</strong> Simpul diproses &amp; sisi yang diperbarui.</li>
+            <li><strong>Hijau:</strong> Lokasi aman tujuan evakuasi.</li>
+            <li><strong>Merah:</strong> Rute evakuasi terpendek.</li>
           </ul>
         </div>
       </div>

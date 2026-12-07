@@ -217,20 +217,18 @@
       return;
     }
     if (idx < total) {
-      $("res").innerHTML = `Simulasi berjalan…<br>Simpul dijelajahi: <b>${idx}</b> dari ${total}`;
+      $("res").innerHTML = `<div class="res-label">Simulasi</div><div>Menjelajahi simpul: <b>${idx}</b> / ${total}</div>`;
       return;
     }
     if (r.same) {
-      $("res").innerHTML = `<span class="ok">Anda sudah berada di lokasi aman:</span> <b>${esc(r.dest.name)}</b>`;
+      $("res").innerHTML = `<div class="res-label">Lokasi Saat Ini</div><div class="res-dest">${esc(r.dest.name)} (Aman)</div>`;
       return;
     }
-    const conn = r.start.conn > 3 || r.dest.conn > 3;
     $("res").innerHTML =
-      `<div>Tujuan aman terdekat</div>` +
-      `<div class="ok" style="font-size:1.05rem">${r.dest.id} · ${esc(r.dest.name)}</div>` +
-      `<div class="big">${fmtM(r.total)} <span style="font-size:.9rem;font-weight:400;color:var(--mut)">· ±${fmtT(r.total / r.walkMps)}</span></div>` +
-      `<div class="msg" style="margin-top:2px">Jarak = panjang jalur sebenarnya di jaringan jalan OSM ` +
-      `(${r.pathNodes} simpul)${conn ? ", termasuk konektor putus-putus ke titik awal/bangunan" : ""}. Dihitung oleh Dijkstra di Python.</div>`;
+      `<div class="res-label">Tujuan Aman Terdekat</div>` +
+      `<div class="res-dest">${r.dest.id} · ${esc(r.dest.name)}</div>` +
+      `<div class="res-kpis"><span class="big">${fmtM(r.total)}</span>` +
+      `<span class="res-meta">±${fmtT(r.total / r.walkMps)} · ${r.pathNodes} simpul</span></div>`;
   }
 
   function renderDirs() {
@@ -248,17 +246,15 @@
   function renderStepText() {
     const ev = run.events, N = run.nodes;
     if (idx === 0) {
-      $("msg").innerHTML = `<b>Inisialisasi:</b> jarak semua simpul = ∞, kecuali simpul asal ` +
-        `<b>#${run.start.osmId}</b> (titik jalan terdekat dari ${esc(START.label)}, ${Math.round(run.start.conn)} m) = 0.`;
+      $("msg").innerHTML = `<b>Inisialisasi:</b> Mulai dari <b>#${run.start.osmId}</b> (${esc(START.label)}), jarak = 0 m.`;
       return;
     }
     const e = ev[idx - 1];
-    let t = `Ambil <b>(${Math.round(e[1])}, #${N[e[0]][2]})</b> dari antrean` +
-      (e[3] ? ` <i>(${e[3]} entri basi dilewati)</i>` : "") + `.<br>Simpul ini ada di ${esc(e[6])}. `;
-    if (e[4]) t += `Terhubung ke lokasi aman → <b>kandidat terbaik</b>. `;
-    t += `Memeriksa ${e[5]} tetangga: <b>${e[7].length / 2}</b> jarak diperbarui.`;
-    if (idx === ev.length && run.found)
-      t += `<br><br><b>Selesai:</b> jarak yang di-pop ≥ total terbaik, sehingga tidak mungkin ada tujuan aman yang lebih dekat.`;
+    let t = `<b>Pop (${Math.round(e[1])} m, #${N[e[0]][2]})</b> · ${esc(e[6])}` +
+      (e[3] ? ` · ${e[3]} basi` : "") +
+      `<br>${e[7].length / 2}/${e[5]} tetangga diperbarui`;
+    if (e[4]) t += ` · <span class="ok">Kandidat aman</span>`;
+    if (idx === ev.length && run.found) t += ` · <b>Selesai</b>`;
     $("msg").innerHTML = t;
   }
 
@@ -278,20 +274,16 @@
       const loc = run.lmLocal[l.id];
       const d = loc == null ? Infinity : st.dist[loc];
       const isDest = fin && run.found && run.dest.id === l.id;
-      const src = l.source === "osm" ? `<span class="badge osm" title="${esc(l.osmName || "")}">OSM</span>`
-        : l.source === "manual" ? `<span class="badge">manual</span>`
-        : `<span class="badge est" title="Posisi perkiraan — belum cocok dengan nama di OSM. Aktifkan mode kalibrasi dan seret penanda.">perkiraan</span>`;
       return `<tr class="${START.lmId === l.id ? "start" : ""} ${isDest ? "dest" : ""}">
         <td>${l.id}</td><td>${esc(l.name)}</td>
         <td>${d === Infinity ? "∞" : Math.round(d) + " m"}</td>
-        <td><input type="checkbox" data-safe="${l.id}" ${l.safe ? "checked" : ""} title="Tandai sebagai lokasi aman"></td>
-        <td>${src}</td></tr>`;
+        <td><input type="checkbox" data-safe="${l.id}" ${l.safe ? "checked" : ""} title="Tandai lokasi aman"></td></tr>`;
     }).join("");
-    $("tb").innerHTML = `<tr><th>No</th><th>Lokasi</th><th>Jarak</th><th>Aman</th><th>Posisi</th></tr>${rows}`;
+    $("tb").innerHTML = `<tr><th>No</th><th>Lokasi</th><th>Jarak</th><th>Aman</th></tr>${rows}`;
   }
 
   function renderCount() {
-    $("cnt").textContent = `Langkah ${idx} / ${run.events.length}`;
+    $("cnt").textContent = `${idx} / ${run.events.length}`;
     $("prev").disabled = idx === 0;
     $("next").disabled = idx >= run.events.length;
     $("end").disabled = idx >= run.events.length;
@@ -409,9 +401,7 @@
       await loadData();
       const nOsm = LM.filter(l => l.source === "osm").length;
       $("srcinfo").innerHTML =
-        `Graf (Python): <b>${META.nodes.toLocaleString("id")}</b> simpul, <b>${META.edges.toLocaleString("id")}</b> ruas jalan kaki ` +
-        `dari OpenStreetMap, bobot = jarak haversine antar titik OSM. Posisi lokasi: ${nOsm}/${LM.length} cocok dengan nama di OSM` +
-        (nOsm < LM.length ? `; sisanya <b>perkiraan</b> — aktifkan mode kalibrasi, seret penanda ke tempat yang benar, lalu <i>Ekspor posisi</i>.` : ".");
+        `<b>${META.nodes.toLocaleString("id")}</b> simpul · <b>${META.edges.toLocaleString("id")}</b> ruas OSM · <b>${nOsm}/${LM.length}</b> pin cocok OSM.`;
       fillSelect();
       setStartLandmark(1);
       $("loading").classList.add("hide");

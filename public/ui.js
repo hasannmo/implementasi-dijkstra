@@ -3,7 +3,6 @@
   "use strict";
 
   const THEME_KEY = "dijkstra-its:theme";
-  const GUIDE_KEY = "dijkstra-its:guide-dismissed";
 
   const $ = id => document.getElementById(id);
 
@@ -74,26 +73,9 @@
     });
   }
 
-  function initBanner() {
-    const banner = $("guide-banner");
-    const closeBtn = $("guide-close");
-    if (!banner) return;
-    try {
-      if (localStorage.getItem(GUIDE_KEY) === "1") banner.classList.add("hidden");
-    } catch { /* ignore */ }
-    if (closeBtn) {
-      closeBtn.addEventListener("click", () => {
-        banner.classList.add("hidden");
-        try { localStorage.setItem(GUIDE_KEY, "1"); } catch { /* ignore */ }
-        window.dispatchEvent(new Event("resize"));
-      });
-    }
-  }
-
   function init() {
     applyTheme(getPreferredTheme());
     initTabs();
-    initBanner();
 
     document.querySelectorAll("[data-theme-toggle]").forEach(btn => {
       btn.addEventListener("click", toggleTheme);

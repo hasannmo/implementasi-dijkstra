@@ -280,14 +280,6 @@ code,
   text-overflow: ellipsis;
 }
 
-.brand-sub {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .nav-center {
   display: flex;
   align-items: center;
@@ -419,65 +411,14 @@ input[type="range"] {
   cursor: pointer;
 }
 
-/* ===== Onboarding Banner ===== */
-.guide-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-4);
-  padding: 10px var(--sp-4);
-  background: var(--accent-origin-bg);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent-origin) 25%, var(--border));
-}
-
-.guide-banner.hidden {
-  display: none;
-}
-
-.guide-steps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 18px;
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.guide-step {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.guide-num {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--accent-origin);
-  color: #ffffff;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.guide-close {
-  flex-shrink: 0;
-  font-size: 12px;
-  padding: 4px 10px;
-  background: var(--bg-surface);
-}
-
 /* ===== Control Toolbar ===== */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--sp-2) var(--sp-4);
-  padding: 10px var(--sp-4);
+  gap: var(--sp-2) var(--sp-3);
+  padding: 8px var(--sp-4);
   background: var(--bg-canvas);
   border-bottom: 1px solid var(--border);
 }
@@ -489,33 +430,62 @@ input[type="range"] {
   gap: 6px;
 }
 
-.ctrl-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  margin-right: 4px;
+.transport {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 2px;
+  gap: 2px;
+}
+
+.transport button {
+  border-color: transparent;
+  background: transparent;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+}
+
+.transport button:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: transparent;
+}
+
+.transport button.primary {
+  background: var(--accent-origin);
+  color: #ffffff;
+  padding: 0 12px;
+}
+
+.transport button.primary:hover:not(:disabled) {
+  background: var(--accent-origin);
+  filter: brightness(1.08);
 }
 
 .speed-wrap {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  height: 34px;
+  padding: 0 10px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--text-muted);
 }
 
 .count-pill {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 600;
-  padding: 5px 10px;
-  border-radius: var(--r-pill);
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 11px;
+  border-radius: var(--r-md);
   background: var(--bg-surface);
   border: 1px solid var(--border);
   color: var(--text-secondary);
@@ -614,16 +584,53 @@ input[type="range"] {
 .res-card {
   padding: var(--sp-3);
   border-radius: var(--r-md);
-  background: var(--bg-subtle);
+  background: var(--bg-canvas);
   border: 1px solid var(--border);
-  line-height: 1.55;
+  line-height: 1.45;
+}
+
+.res-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.res-dest {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent-safe);
+}
+
+.res-kpis {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-4);
+  margin-top: 6px;
+  flex-wrap: wrap;
 }
 
 .res-card .big {
   font-family: var(--font-title);
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 700;
-  margin-top: 2px;
+  color: var(--text-primary);
+}
+
+.res-meta {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.res-route {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.45;
 }
 
 .res-card .ok {
@@ -637,12 +644,13 @@ input[type="range"] {
 }
 
 .step-box {
-  margin-top: var(--sp-3);
-  padding: 10px var(--sp-3);
+  margin-top: var(--sp-2);
+  padding: 8px 10px;
   border-radius: var(--r-sm);
   border-left: 3px solid var(--accent-origin);
   background: var(--bg-canvas);
-  font-size: 13px;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 

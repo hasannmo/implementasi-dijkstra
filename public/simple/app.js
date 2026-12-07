@@ -72,21 +72,14 @@ function stepText(r, start, dist) {
 
   switch (r.type) {
     case "init":
-      return `<b>Inisialisasi:</b><br>Jarak semua simpul = ∞ , kecuali asal yaitu ${nm(start)} = 0`;
+      return `<b>Inisialisasi:</b> Mulai dari ${nm(start)} = 0.`;
     case "stale":
-      return `Ambil (${d}, ${u}) dari Antrean<br><br>Jarak ini <b>basi</b> ` +
-             `(jarak terbaik ${u} sudah ${dist[u]}), jadi dilewati.`;
+      return `<b>Pop (${d}, ${u})</b> — entri basi (terbaik ${dist[u]}), dilewati.`;
     case "done":
-      return `Ambil (${d}, ${u}) dari Antrean<br><br>${nm(u)} adalah <b>lokasi aman</b>. `;
+      return `<b>Pop (${d}, ${u})</b> — ${nm(u)} adalah <b>lokasi aman</b>.`;
     case "expand": {
-      const lines = rel.map(x => {
-        const hasil = x.ok
-          ? `&lt; ${fmt(x.old)}, <b>nilai diperbarui</b>`
-          : `≥ ${fmt(x.old)}, dilewati`;
-        return `${u}→${x.to}: ${d}+${x.w}=${x.nd} ${hasil}`;
-      });
-      return `Ambil (${d}, ${u}) dari Antrean<br><br>${nm(u)}, bukan lokasi aman.<br> ` +
-             `Periksa semua tetangganya:<br>${lines.join("<br>")}`;
+      const lines = rel.map(x => `${u}→${x.to}: ${d}+${x.w}=${x.nd} ${x.ok ? "<b>(perbarui)</b>" : "(lewat)"}`);
+      return `<b>Pop (${d}, ${u})</b> · Tetangga:<br>${lines.join("<br>")}`;
     }
     default:
       return "Antrean kosong: tidak ada jalur menuju lokasi aman.";
@@ -192,21 +185,22 @@ function renderTable(s) {
 function renderResult(s) {
   if (s.type === "done") {
     $("res").innerHTML =
-      `<div class="ok">Tujuan Aman: ${LOC[s.cur][0]}</div>` +
-      `<div class="big">${s.dist[s.cur]} m</div>` +
-      `<div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px">Rute: ${s.path.map(n => LOC[n][0]).join(" → ")}</div>`;
+      `<div class="res-label">Tujuan Aman Terdekat</div>` +
+      `<div class="res-dest">${LOC[s.cur][0]}</div>` +
+      `<div class="res-kpis"><span class="big">${s.dist[s.cur]} m</span></div>` +
+      `<div class="res-route">${s.path.map(n => LOC[n][0]).join(" → ")}</div>`;
   } else if (s.type === "fail") {
     $("res").innerHTML = `<span class="bad">Tidak ada jalur menuju lokasi aman.</span>`;
   } else {
     $("res").innerHTML =
-      `<div style="font-size:12px;color:var(--text-muted)">Asal: <b>${LOC[startNode][0]}</b></div>` +
-      `<div>Simulasi berjalan… tekan <b>Berikutnya</b> atau <b>Putar</b>.</div>`;
+      `<div class="res-label">Asal: ${LOC[startNode][0]}</div>` +
+      `<div>Tekan <b>Putar</b> atau <b>Berikutnya</b>.</div>`;
   }
 }
 
 function render() {
   const s = steps[idx];
-  $("cnt").textContent = `Langkah ${idx} / ${steps.length - 1}`;
+  $("cnt").textContent = `${idx} / ${steps.length - 1}`;
   $("msg").innerHTML = s.text;
 
   renderGraph(s);

@@ -3,13 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Evakuasi ITS — Simulasi Dijkstra (Peta Nyata OSM)</title>
+  <title>Evakuasi ITS — Peta Nyata (OSM)</title>
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/design-system.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <!-- Navbar -->
   <header class="navbar">
     <div class="nav-left">
       <button id="menu-toggle" class="hamburger" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="nav-drawer">
@@ -19,10 +18,7 @@
         <span class="brand-mark" aria-hidden="true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
         </span>
-        <span class="brand-text">
-          <span class="brand-title">Evakuasi Kampus ITS</span>
-          <span class="brand-sub">Pencarian Rute Terdekat · Algoritma Dijkstra</span>
-        </span>
+        <span class="brand-title">Evakuasi ITS</span>
       </a>
     </div>
 
@@ -45,70 +41,66 @@
     </div>
   </header>
 
-  <!-- First-Arrival Onboarding Strip -->
-  <div id="guide-banner" class="guide-banner" role="region" aria-label="Panduan singkat">
-    <div class="guide-steps">
-      <div class="guide-step"><span class="guide-num">1</span><span><strong>Pilih Titik Asal</strong> lewat daftar gedung, klik peta, atau GPS.</span></div>
-      <div class="guide-step"><span class="guide-num">2</span><span><strong>Simulasikan Dijkstra</strong> dengan Putar / Langkah Berikutnya untuk melihat penjelajahan jalan.</span></div>
-      <div class="guide-step"><span class="guide-num">3</span><span><strong>Ikuti Rute Merah</strong> &amp; petunjuk belok ke titik aman terdekat (hijau).</span></div>
-    </div>
-    <button id="guide-close" class="guide-close" type="button">Mengerti</button>
-  </div>
-
-  <!-- Action Toolbar -->
   <section class="toolbar" aria-label="Kontrol simulasi">
     <div class="ctrl-group">
-      <span class="ctrl-label">Asal</span>
       <select id="start" aria-label="Pilih titik asal"></select>
-      <button id="pick" type="button" title="Klik langsung di peta untuk menentukan posisi awal">
+      <button id="pick" type="button" title="Klik di peta untuk menentukan posisi awal">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
         Pilih di Peta
       </button>
-      <button id="gps" type="button" title="Gunakan lokasi GPS perangkat Anda">
+      <button id="gps" type="button" title="Pakai lokasi GPS perangkat">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/><circle cx="12" cy="12" r="7"/></svg>
-        Lokasi Saya
+        GPS
       </button>
     </div>
 
     <div class="ctrl-group">
-      <span class="ctrl-label">Simulasi</span>
-      <button id="reset" type="button" title="Kembali ke langkah awal (Inisialisasi)">Reset</button>
-      <button id="prev" type="button" title="Satu langkah mundur">Mundur</button>
-      <button id="play" type="button" class="primary" title="Putar atau jeda animasi pencarian">Putar</button>
-      <button id="next" type="button" title="Satu langkah maju">Berikutnya</button>
-      <button id="end" type="button" title="Langsung lompat ke rute akhir">Hasil Akhir</button>
-      <label class="speed-wrap" title="Kecepatan animasi langkah per detik">
-        <span>Kecepatan</span>
+      <div class="transport" role="group" aria-label="Kontrol langkah Dijkstra">
+        <button id="reset" type="button" title="Reset ke awal" aria-label="Reset">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+        </button>
+        <button id="prev" type="button" title="Langkah sebelumnya" aria-label="Mundur">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button id="play" type="button" class="primary" title="Putar atau jeda animasi">Putar</button>
+        <button id="next" type="button" title="Langkah berikutnya" aria-label="Berikutnya">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button id="end" type="button" title="Lompat ke hasil akhir" aria-label="Hasil akhir">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+        </button>
+      </div>
+      <label class="speed-wrap" title="Kecepatan animasi">
+        <span>Cepat</span>
         <input type="range" id="spd" min="1" max="5" value="3">
       </label>
-      <span id="cnt" class="count-pill">Langkah 0 / 0</span>
+      <span id="cnt" class="count-pill">0 / 0</span>
     </div>
   </section>
 
-  <!-- Main Workspace -->
   <main class="layout">
     <section class="mapwrap">
       <div id="map" role="application" aria-label="Peta interaktif kampus ITS"></div>
       <canvas id="explore"></canvas>
-      <div id="pick-toast" class="pick-toast" role="status">Klik titik mana saja di peta untuk menetapkan posisi awal</div>
-      <div id="loading" class="loading"><div class="spin"></div><p id="loadmsg">Memuat peta &amp; jaringan jalan ITS…</p></div>
+      <div id="pick-toast" class="pick-toast" role="status">Klik titik di peta untuk menetapkan posisi awal</div>
+      <div id="loading" class="loading"><div class="spin"></div><p id="loadmsg">Memuat peta ITS…</p></div>
       <ul class="legend" aria-label="Legenda peta">
         <li><i class="d" style="background:var(--accent-origin)"></i>Asal</li>
-        <li><i class="d" style="background:var(--accent-safe)"></i>Lokasi Aman</li>
-        <li><i class="d" style="background:var(--accent-frontier)"></i>Antrean (Frontier)</li>
-        <li><i class="l" style="background:linear-gradient(90deg,#5ec8e5,#b13fa6)"></i>Area Terjelajah</li>
-        <li><i class="l" style="background:var(--accent-route)"></i>Rute Akhir</li>
+        <li><i class="d" style="background:var(--accent-safe)"></i>Aman</li>
+        <li><i class="d" style="background:var(--accent-frontier)"></i>Antrean</li>
+        <li><i class="l" style="background:linear-gradient(90deg,#5ec8e5,#b13fa6)"></i>Terjelajah</li>
+        <li><i class="l" style="background:var(--accent-route)"></i>Rute</li>
       </ul>
     </section>
 
-    <aside class="side" aria-label="Panel informasi rute dan algoritma">
+    <aside class="side" aria-label="Panel informasi rute">
       <div class="side-head">
         <div id="res" class="res-card"></div>
         <div id="msg" class="step-box"></div>
       </div>
 
       <div class="side-tabs" role="tablist" aria-label="Detail inspeksi">
-        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab-target="route">Petunjuk Arah</button>
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab-target="route">Rute</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="algo">Antrean &amp; Tabel</button>
         <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab-target="calib">Kalibrasi</button>
       </div>
@@ -123,26 +115,26 @@
 
         <div class="tab-panel" data-tab-panel="algo">
           <section class="panel-sec">
-            <h2>Antrean Prioritas (Jarak, Simpul OSM)</h2>
+            <h2>Antrean Prioritas</h2>
             <div id="pq" class="pq"></div>
           </section>
           <section class="panel-sec">
-            <h2>Tabel Jarak &amp; Status Aman</h2>
+            <h2>Daftar Lokasi &amp; Status Aman</h2>
             <div class="tw"><table id="tb"></table></div>
           </section>
         </div>
 
         <div class="tab-panel" data-tab-panel="calib">
           <section class="panel-sec">
-            <h2>Kalibrasi Posisi Penanda</h2>
+            <h2>Kalibrasi Pin Peta</h2>
             <div class="calib-box">
               <label class="calib-toggle">
                 <input type="checkbox" id="calib">
-                <span>Aktifkan mode seret penanda di peta</span>
+                <span>Seret penanda gedung di peta</span>
               </label>
               <div class="calib-row">
-                <button id="export" type="button">Ekspor landmarks.json</button>
-                <button id="resetpos" type="button">Reset posisi bawaan</button>
+                <button id="export" type="button">Ekspor JSON</button>
+                <button id="resetpos" type="button">Reset Posisi</button>
               </div>
               <p class="hint" id="srcinfo"></p>
             </div>
@@ -152,29 +144,28 @@
     </aside>
   </main>
 
-  <!-- Hamburger Drawer -->
   <div id="drawer-backdrop" class="drawer-backdrop"></div>
   <aside id="nav-drawer" class="drawer" aria-hidden="true" aria-label="Menu navigasi">
     <div class="drawer-head">
-      <span class="brand-title">Menu Navigasi</span>
+      <span class="brand-title">Menu</span>
       <button id="drawer-close" type="button" class="btn-icon" aria-label="Tutup menu">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
       </button>
     </div>
     <div class="drawer-body">
       <div>
-        <div class="drawer-sec-title">Mode Simulasi</div>
+        <div class="drawer-sec-title">Mode</div>
         <nav class="drawer-nav">
           <a href="/" class="drawer-link active"><span>Peta Nyata (OSM)</span><span>Aktif</span></a>
           <a href="/simple/" class="drawer-link"><span>Graf Sederhana</span><span>18 Simpul</span></a>
         </nav>
       </div>
       <div>
-        <div class="drawer-sec-title">Bantuan &amp; Tampilan</div>
+        <div class="drawer-sec-title">Pengaturan</div>
         <div class="drawer-actions">
           <button type="button" data-open-help>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            Cara Kerja &amp; Panduan
+            Panduan
           </button>
           <button type="button" data-theme-toggle>
             <svg data-icon-sun width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -186,34 +177,30 @@
     </div>
   </aside>
 
-  <!-- Help Modal -->
   <div id="help-modal" class="modal-backdrop" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal">
       <div class="modal-head">
-        <h2 id="help-title">Panduan Simulasi Evakuasi ITS</h2>
+        <h2 id="help-title">Cara Kerja Aplikasi</h2>
         <button id="help-close" type="button" class="btn-icon" aria-label="Tutup panduan">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
       <div class="modal-body">
         <div class="modal-card">
-          <h3>Apa fungsi aplikasi ini?</h3>
-          <p style="margin:0">Aplikasi ini memvisualisasikan <strong>algoritma Dijkstra</strong> untuk mencari rute jalan kaki terpendek dari titik asal mana pun di kampus ITS menuju <strong>lokasi aman terdekat</strong> (ditandai pin hijau).</p>
-        </div>
-        <div class="modal-card">
-          <h3>Dua Mode yang Tersedia</h3>
-          <ul>
-            <li><strong>Peta Nyata (OSM):</strong> Menggunakan jaringan jalan kaki asli dari OpenStreetMap (haversine distance), mendukung GPS, klik peta bebas, dan petunjuk belok.</li>
-            <li><strong>Graf Sederhana:</strong> Menggunakan 18 simpul graf kampus abstrak agar langkah relaksasi bobot dan antrean prioritas mudah dipelajari.</li>
-          </ul>
-        </div>
-        <div class="modal-card">
-          <h3>Cara Membaca Panel Kanan</h3>
+          <h3>Alur Penggunaan</h3>
           <ol>
-            <li><strong>Petunjuk Arah:</strong> Klik setiap langkah arah untuk memfokuskan peta ke belokan tersebut.</li>
-            <li><strong>Antrean &amp; Tabel:</strong> Pantau isi <em>Priority Queue</em> (simpul terdepan berwarna oranye) dan ubah status <em>Aman</em> pada tabel lokasi bila perlu.</li>
-            <li><strong>Kalibrasi:</strong> Seret pin gedung ke posisi sebenarnya lalu ekspor ke <code>landmarks.json</code>.</li>
+            <li>Pilih <strong>Titik Asal</strong> lewat dropdown, tombol <em>Pilih di Peta</em>, atau <em>GPS</em>.</li>
+            <li>Gunakan tombol kontrol (<em>Putar</em>, <em>Maju/Mundur</em>) untuk mengamati penjelajahan algoritma Dijkstra.</li>
+            <li>Lihat <strong>Rute</strong> &amp; <strong>Petunjuk Jalan Kaki</strong> di panel kanan menuju lokasi aman terdekat (pin hijau).</li>
           </ol>
+        </div>
+        <div class="modal-card">
+          <h3>Tab Panel Kanan</h3>
+          <ul>
+            <li><strong>Rute:</strong> Klik langkah belok untuk mengarahkan peta ke titik tersebut.</li>
+            <li><strong>Antrean &amp; Tabel:</strong> Lihat antrean prioritas dan ubah status <em>Aman</em> tiap lokasi.</li>
+            <li><strong>Kalibrasi:</strong> Geser posisi pin gedung bila perlu lalu ekspor JSON.</li>
+          </ul>
         </div>
       </div>
     </div>
