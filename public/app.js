@@ -45,9 +45,19 @@
 
   // ---------- Peta ----------
   function initMap() {
-    map = L.map("map", { zoomControl: true, preferCanvas: true, maxZoom: 19 }).setView(ITS_CENTER, 16);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const itsBounds = L.latLngBounds([-7.305, 112.775], [-7.260, 112.815]);
+    map = L.map("map", {
+      zoomControl: true,
+      preferCanvas: true,
+      minZoom: 14,
       maxZoom: 19,
+      maxBounds: itsBounds,
+      maxBoundsViscosity: 1.0
+    }).setView(ITS_CENTER, 16);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      minZoom: 14,
+      maxZoom: 19,
+      noWrap: true,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
     map.on("move zoom viewreset resize", drawExplore);
