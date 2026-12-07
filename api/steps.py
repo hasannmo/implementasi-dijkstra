@@ -8,7 +8,7 @@ from urllib.parse import urlparse, parse_qs
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 try:
-    from _lib import GRAPH, steps_payload, to_bytes
+    from _simple_lib import GRAPH, steps_payload, to_bytes
     IMPORT_ERROR = None
 except Exception:
     IMPORT_ERROR = traceback.format_exc()

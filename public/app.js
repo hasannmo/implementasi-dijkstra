@@ -1,272 +1,423 @@
-const NODE_RADIUS   = 18;
-const DEFAULT_START = 1;
-const SVG_NS        = "http://www.w3.org/2000/svg";
-const SPEED_MS      = [0, 1800, 1300, 900, 550, 300];
+/*
+ * Frontend: hanya menampilkan. Seluruh perhitungan (graf OSM, Dijkstra, petunjuk belok)
+ * dilakukan oleh Python di api/ (_core.py) dan dikirim lewat POST /api/route.
+ */
+(() => {
+  "use strict";
 
-const POS = {
-   1: [217, 213],  2: [95, 134],  3: [189, 40],  4: [321, 115],  5: [276, 328],
-   6: [425, 40],  7: [545, 192],  8: [653, 286],  9: [565, 334], 10: [524, 406],
-  11: [439, 376], 12: [567, 512], 13: [753, 582], 14: [425, 277], 15: [327, 381],
-  16: [378, 478], 17: [277, 533], 18: [47, 557]
-};
-
-let G = {};          
-let LOC = {};       
-let N = [];          
-let steps = [];      
-let idx = 0;         
-let startNode = DEFAULT_START;
-let timer = null;
-const el = { edges: {}, nodes: {}, dist: {} };
-
-const $      = id => document.getElementById(id);
-const isSafe = n  => !!LOC[n][1];
-const fmt    = d  => (d === null || d === Infinity) ? "∞" : d;
-const nm     = n  => `<b>${n}</b> (${LOC[n][0]})`;
-
-function svgEl(tag, attrs, parent = $("svg")) {
-  const e = document.createElementNS(SVG_NS, tag);
-  for (const k in attrs) e.setAttribute(k, attrs[k]);
-  parent.appendChild(e);
-  return e;
-}
-
-async function loadData() {
-  const d = await (await fetch("/api/data")).json();
-
-  for (const k in d.locations) {
-    LOC[+k] = [d.locations[k].name, d.locations[k].is_safe ? 1 : 0];
-  }
-  for (const k in d.graph) {
-    G[+k] = {};
-    for (const j in d.graph[k]) G[+k][+j] = d.graph[k][j];
-  }
-  N = Object.keys(G).map(Number).sort((a, b) => a - b);
-}
-
-async function loadSteps(start) {
-  const raw = await (await fetch("/api/steps?start=" + start)).json();
-  return raw.map(r => toStep(r, start));
-}
-
-function toStep(r, start) {
-  const dist = {}, prev = {};
-  for (const n of N) {
-    dist[n] = r.dist[n] === null ? Infinity : r.dist[n];
-    prev[n] = r.prev[n];
-  }
-  return {
-    type:  r.type,
-    cur:   r.cur,
-    path:  r.path,
-    relax: r.relax || [],
-    pq:    r.pq,
-    vis:   new Set(r.visited),
-    dist, prev,
-    text:  stepText(r, start, dist)
+  const SPEEDS = [0, 15, 50, 150, 500, 2000]; // langkah (pop) per detik
+  const ITS_CENTER = [-7.2822, 112.7950];
+  const RAMP = ["#5ec8e5", "#4aa3e8", "#4a7ee0", "#6a63d6", "#8f4fc4", "#b13fa6"];
+  const ARROW = {
+    start: "●", straight: "↑", "slight-right": "↗", right: "→", "sharp-right": "↘",
+    "slight-left": "↖", left: "←", "sharp-left": "↙", arrive: "⚑"
   };
-}
 
-function stepText(r, start, dist) {
-  const u = r.cur, d = r.popped, rel = r.relax || [];
+  const $ = id => document.getElementById(id);
+  const fmtM = m => m >= 1000 ? (m / 1000).toFixed(2) + " km" : Math.round(m) + " m";
+  const fmtT = s => s < 60 ? Math.round(s) + " dtk" : Math.floor(s / 60) + " mnt " + Math.round(s % 60) + " dtk";
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* abaikan */ } };
 
-  switch (r.type) {
-    case "init":
-      return `<b>Inisialisasi:</b><br>Jarak semua simpul = ∞ , kecuali asal yaitu ${nm(start)} = 0`;
-    case "stale":
-      return `Ambil (${d}, ${u}) dari Antrean<br><br>Jarak ini <b>basi</b> ` +
-             `(jarak terbaik ${u} sudah ${dist[u]}), jadi dilewati.`;
-    case "done":
-      return `Ambil (${d}, ${u}) dari Antrean<br><br>${nm(u)} adalah <b>lokasi aman</b>. `;
-    case "expand": {
-      const lines = rel.map(x => {
-        const hasil = x.ok
-          ? `&lt; ${fmt(x.old)}, <b>nilai diperbarui</b>`
-          : `≥ ${fmt(x.old)}, dilewati`;
-        return `${u}→${x.to}: ${d}+${x.w}=${x.nd} ${hasil}`;
+  let map, LM = [], META = {}, START = null, run = null, idx = 0, raf = null, cache = null, picking = false, seq = 0;
+  const layers = { lm: [], route: [], startMk: null };
+
+  // ---------- API ----------
+  async function api(path, body) {
+    const r = await fetch(path, body
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : undefined);
+    if (!r.ok) throw new Error((await r.text()).split("\n").slice(-3).join(" ").slice(0, 300) || "HTTP " + r.status);
+    return r.json();
+  }
+
+  async function loadData() {
+    const d = await api("/api/data");
+    META = d.meta;
+    const pos = lsGet("dijkstra-its:pos", {}), safe = lsGet("dijkstra-its:safe", {});
+    LM = d.landmarks.map(l => {
+      if (pos[l.id]) { l.lat = pos[l.id][0]; l.lon = pos[l.id][1]; l.source = "manual"; }
+      if (safe[l.id] !== undefined) l.safe = !!safe[l.id];
+      return l;
+    });
+  }
+
+  // ---------- Peta ----------
+  function initMap() {
+    map = L.map("map", { zoomControl: true, preferCanvas: true, maxZoom: 19 }).setView(ITS_CENTER, 16);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+    map.on("move zoom viewreset resize", drawExplore);
+    map.on("click", e => {
+      if (!picking) return;
+      picking = false; $("pick").classList.remove("on");
+      map.getContainer().style.cursor = "";
+      setStartPoint(e.latlng.lat, e.latlng.lng, "Titik di peta");
+    });
+  }
+
+  function pinIcon(cls, text) {
+    return L.divIcon({ className: "", html: `<div class="pin ${cls}">${text}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+  }
+
+  function renderMarkers() {
+    layers.lm.forEach(m => m.remove()); layers.lm = [];
+    const calib = $("calib").checked;
+    for (const l of LM) {
+      const dest = run && run.found && idx === run.events.length && run.dest.id === l.id;
+      const m = L.marker([l.lat, l.lon], {
+        icon: pinIcon((l.safe ? "safe " : "") + (dest ? "dest" : ""), l.id),
+        draggable: calib, zIndexOffset: dest ? 500 : 0, keyboard: false
+      }).addTo(map);
+      m.bindTooltip(`${l.id} · ${esc(l.name)}${l.safe ? " (aman)" : ""}`, { direction: "top", offset: [0, -12] });
+      m.on("dragend", () => {
+        const p = m.getLatLng(); l.lat = p.lat; l.lon = p.lng; l.source = "manual";
+        const pos = lsGet("dijkstra-its:pos", {}); pos[l.id] = [l.lat, l.lon]; lsSet("dijkstra-its:pos", pos);
+        if (START.lmId === l.id) { START.lat = l.lat; START.lon = l.lon; }
+        restart(false);
       });
-      return `Ambil (${d}, ${u}) dari Antrean<br><br>${nm(u)}, bukan lokasi aman.<br> ` +
-             `Periksa semua tetangganya:<br>${lines.join("<br>")}`;
+      layers.lm.push(m);
     }
-    default:
-      return "Antrean kosong: tidak ada jalur menuju lokasi aman.";
   }
-}
 
-function buildGraph() {
-  const svg = $("svg");
-  svg.innerHTML =
-    `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-       <path d="M0 0L10 5L0 10z" fill="var(--edge)"/></marker></defs>`;
-  el.edges = {};
+  function renderStartMarker() {
+    if (layers.startMk) layers.startMk.remove();
+    if (!START) return;
+    layers.startMk = L.marker([START.lat, START.lon], { icon: pinIcon("start", "A"), zIndexOffset: 900, keyboard: false })
+      .addTo(map).bindTooltip("Titik asal: " + esc(START.label), { direction: "top", offset: [0, -14] });
+  }
 
-  for (const a of N) for (const b of N) {
-    const w = G[a][b];
-    if (!w) continue;
+  // ---------- Titik asal ----------
+  function fillSelect() {
+    $("start").innerHTML =
+      LM.map(l => `<option value="${l.id}">${l.id} - ${esc(l.name)}${l.safe ? " (aman)" : ""}</option>`).join("") +
+      `<option value="custom">Titik di peta / lokasi saya</option>`;
+  }
 
-    const dua = !!G[b][a];                 
-    if (dua && a > b) continue;             
+  function setStartLandmark(id) {
+    const l = LM.find(x => x.id === id);
+    START = { lat: l.lat, lon: l.lon, label: l.name, lmId: l.id };
+    $("start").value = String(id);
+  }
 
-    const [x1, y1] = POS[a], [x2, y2] = POS[b];
-    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
-    const ujung = dua ? NODE_RADIUS + 2 : NODE_RADIUS + 4;  
+  function setStartPoint(lat, lon, label) {
+    START = { lat, lon, label, lmId: null };
+    $("start").value = "custom";
+    restart(true);
+  }
 
-    const line = svgEl("line", {
-      class: "edge",
-      x1: x1 + dx / len * (NODE_RADIUS + 2),
-      y1: y1 + dy / len * (NODE_RADIUS + 2),
-      x2: x2 - dx / len * ujung,
-      y2: y2 - dy / len * ujung,
-      ...(dua ? {} : { "marker-end": "url(#ar)" })
+  // ---------- Perhitungan (di server, Python) ----------
+  async function compute() {
+    const my = ++seq;
+    $("res").innerHTML = `<span class="mut">Menghitung rute…</span>`;
+    const positions = {}, safe = {};
+    LM.forEach(l => { safe[l.id] = l.safe; if (l.source === "manual") positions[l.id] = [l.lat, l.lon]; });
+    let r;
+    try {
+      r = await api("/api/route", { start: { lat: START.lat, lon: START.lon, lmId: START.lmId }, positions, safe });
+    } catch (e) {
+      if (my === seq) $("res").innerHTML = `<span class="bad">Gagal menghitung rute.</span><div class="msg">${esc(e.message)}</div>`;
+      return false;
+    }
+    if (my !== seq) return false;
+    run = r; cache = null;
+    run.events = r.events;
+    idx = run.events.length;
+    renderMarkers();
+    renderAll();
+    return true;
+  }
+
+  // ---------- State per langkah ----------
+  // event = [u, d, par, stale, target, nTetangga, namaJalan, pushes[v, nd, ...]] (indeks lokal)
+  function stateAt(i) {
+    const n = run.nodes.length;
+    if (!cache || cache.i > i) {
+      cache = { i: 0, dist: new Float64Array(n).fill(Infinity), done: new Uint8Array(n) };
+      cache.dist[run.start.local] = 0;
+    }
+    while (cache.i < i) {
+      const ev = run.events[cache.i], p = ev[7];
+      cache.done[ev[0]] = 1;
+      for (let k = 0; k < p.length; k += 2) cache.dist[p[k]] = p[k + 1];
+      cache.i++;
+    }
+    return cache;
+  }
+
+  // ---------- Gambar penjelajahan ----------
+  function drawExplore() {
+    const cv = $("explore"), sz = map.getSize(), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== sz.x * dpr || cv.height !== sz.y * dpr) {
+      cv.width = sz.x * dpr; cv.height = sz.y * dpr;
+      cv.style.width = sz.x + "px"; cv.style.height = sz.y + "px";
+    }
+    const ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, sz.x, sz.y);
+    if (!run || !run.nodes) return;
+
+    const ev = run.events, N = run.nodes, P = i => map.latLngToContainerPoint([N[i][0], N[i][1]]);
+    const maxD = run.maxD || ev.reduce((m, e) => Math.max(m, e[1]), 1);
+    const buckets = RAMP.map(() => []);
+    for (let k = 0; k < idx; k++) {
+      const e = ev[k];
+      if (e[2] < 0) continue;
+      buckets[Math.min(RAMP.length - 1, Math.floor(e[1] / maxD * RAMP.length))].push(e);
+    }
+    ctx.lineCap = "round"; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.8;
+    buckets.forEach((arr, b) => {
+      if (!arr.length) return;
+      ctx.strokeStyle = RAMP[b]; ctx.beginPath();
+      for (const e of arr) {
+        const a = P(e[2]), c = P(e[0]);
+        ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y);
+      }
+      ctx.stroke();
     });
-    el.edges[`${a}-${b}`] = line;
-    if (dua) el.edges[`${b}-${a}`] = line;
 
-    const label = svgEl("text", {
-      class: "w", x: (x1 + x2) / 2, y: (y1 + y2) / 2 + 4, "text-anchor": "middle"
-    });
-    label.textContent = w;
+    if (idx < ev.length) {
+      const st = stateAt(idx);
+      ctx.globalAlpha = 1; ctx.fillStyle = "#e8890c"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+      for (let i = 0; i < st.dist.length; i++) {
+        if (st.dist[i] === Infinity || st.done[i]) continue;
+        const p = P(i);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, 6.2832); ctx.fill(); ctx.stroke();
+      }
+      if (idx > 0) {
+        const c = P(ev[idx - 1][0]);
+        ctx.strokeStyle = "#e8890c"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(c.x, c.y, 9, 0, 6.2832); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
-  el.nodes = {};
-  el.dist = {};
-  for (const n of N) {
-    const [x, y] = POS[n];
-    const g = svgEl("g", { class: "n" });
-
-    const c = svgEl("circle", {
-      cx: x, cy: y, r: NODE_RADIUS, fill: "var(--vis)",
-      stroke: isSafe(n) ? "var(--safe)" : "var(--edge)"
-    }, g);
-    svgEl("title", {}, c).textContent = `${n} - ${LOC[n][0]}${isSafe(n) ? " (aman)" : ""}`;
-
-    svgEl("text", { x, y }, g).textContent = n;
-    el.nodes[n] = c;
-    el.dist[n] = svgEl("text", { class: "dl", x, y: y - 26 });
+  // ---------- Rute akhir ----------
+  function renderRoute() {
+    layers.route.forEach(l => l.remove()); layers.route = [];
+    if (!run || !run.found || idx < run.events.length || run.same) return;
+    const ll = run.route, dest = run.dest;
+    layers.route.push(L.polyline(ll, { color: "#fff", weight: 10, opacity: 0.95, lineJoin: "round" }).addTo(map));
+    layers.route.push(L.polyline(ll, { color: "#d32f2f", weight: 5, opacity: 1, lineJoin: "round" }).addTo(map));
+    const dash = { color: "#d32f2f", weight: 3, dashArray: "2 7", opacity: 0.9 };
+    if (run.start.conn > 3) layers.route.push(L.polyline([[START.lat, START.lon], ll[0]], dash).addTo(map));
+    if (dest.conn > 3) layers.route.push(L.polyline([ll[ll.length - 1], [dest.lat, dest.lon]], dash).addTo(map));
   }
-}
 
-function nodeColor(n, s) {
-  if (n === s.cur) return s.type === "done" ? "var(--safe)" : "var(--cur)";
-  if (n === startNode) return "var(--acc)";
-  if (isSafe(n) && s.dist[n] < Infinity) return "var(--safe)";
-  if (s.vis.has(n)) return "var(--vis)";
-  if (s.dist[n] < Infinity) return "var(--acc)";
-  return "var(--bd)";
-}
-
-function renderGraph(s) {
-  for (const k in el.edges) el.edges[k].setAttribute("class", "edge");
-
-  if (s.type === "expand") {
-    s.relax.filter(r => r.ok)
-           .forEach(r => el.edges[`${s.cur}-${r.to}`]?.setAttribute("class", "edge rx"));
-  }
-  const path = s.path || [];
-  for (let k = 0; k < path.length - 1; k++) {
-    el.edges[`${path[k]}-${path[k + 1]}`]?.setAttribute("class", "edge on");
-  }
-  for (const n of N) {
-    el.nodes[n].setAttribute("fill", nodeColor(n, s));
-    el.dist[n].textContent = s.dist[n] < Infinity ? s.dist[n] : "";
-  }
-}
-
-function renderQueue(s) {
-  $("pq").innerHTML = s.pq.length
-    ? s.pq.map((x, k) => `<span class="chip ${k ? "" : "top"}">(${x[0]}, ${x[1]})</span>`).join("")
-    : `<span class="empty">Kosong</span>`;
-}
-
-function renderTable(s) {
-  const rows = N.map(n => `
-    <tr class="${n === s.cur ? "cur" : ""}">
-      <td>${n}</td>
-      <td>${LOC[n][0]}</td>
-      <td>${fmt(s.dist[n])}</td>
-      <td>${s.prev[n] ?? "-"}</td>
-    </tr>`).join("");
-  $("tb").innerHTML = `<tr><th>Simpul</th><th>Lokasi</th><th>Jarak</th><th>Dari</th></tr>${rows}`;
-}
-
-function renderResult(s) {
-  if (s.type === "done") {
+  // ---------- Panel ----------
+  function renderResult() {
+    const r = run, total = r.events.length;
+    if (!r.found) {
+      $("res").innerHTML = `<span class="bad">Tidak ada jalur jalan kaki menuju lokasi aman dari titik ini.</span>`;
+      return;
+    }
+    if (idx < total) {
+      $("res").innerHTML = `Simulasi berjalan…<br>Simpul dijelajahi: <b>${idx}</b> dari ${total}`;
+      return;
+    }
+    if (r.same) {
+      $("res").innerHTML = `<span class="ok">Anda sudah berada di lokasi aman:</span> <b>${esc(r.dest.name)}</b>`;
+      return;
+    }
+    const conn = r.start.conn > 3 || r.dest.conn > 3;
     $("res").innerHTML =
-      `Tujuan Aman: ${LOC[s.cur][0]}<br>` +
-      `Total Jarak: ${s.dist[s.cur]} m<br>` +
-      `Rute: ${s.path.map(n => LOC[n][0]).join(" -> ")}`;
-  } else {
-    $("res").textContent = s.type === "fail" ? "Tidak ada jalur menuju lokasi aman." : "";
-  }
-}
-
-function render() {
-  const s = steps[idx];
-  $("cnt").textContent = `Langkah ${idx} / ${steps.length - 1}`;
-  $("msg").innerHTML = s.text;
-
-  renderGraph(s);
-  renderQueue(s);
-  renderTable(s);
-  renderResult(s);
-
-  $("prev").disabled = idx === 0;
-  $("next").disabled = idx === steps.length - 1;
-  if (idx === steps.length - 1) stopPlay();
-}
-
-function go(delta) {
-  idx = Math.max(0, Math.min(steps.length - 1, idx + delta));
-  render();
-}
-
-function stopPlay() {
-  clearInterval(timer);
-  timer = null;
-  $("play").textContent = "▶ Putar";
-}
-
-function startPlay() {
-  if (idx === steps.length - 1) idx = 0;
-  $("play").textContent = "⏸ Jeda";
-  timer = setInterval(() => go(1), SPEED_MS[$("spd").value]);
-}
-
-async function restart() {
-  stopPlay();
-  startNode = +$("start").value;
-  steps = await loadSteps(startNode);
-  idx = 0;
-  render();
-}
-
-function bindControls() {
-  $("start").onchange = restart;
-  $("reset").onclick  = restart;
-  $("next").onclick   = () => { stopPlay(); go(1); };
-  $("prev").onclick   = () => { stopPlay(); go(-1); };
-  $("play").onclick   = () => timer ? stopPlay() : startPlay();
-  $("spd").oninput    = () => { if (timer) { stopPlay(); startPlay(); } };
-}
-
-async function boot() {
-  bindControls();
-
-  try {
-    await loadData();
-  } catch (e) {
-    $("msg").innerHTML =
-      "<b>Gagal memuat data dari API.</b> Periksa koneksi, lalu muat ulang halaman. " +
-      "Jika dijalankan lokal, gunakan <code>vercel dev</code>.";
-    return;
+      `<div>Tujuan aman terdekat</div>` +
+      `<div class="ok" style="font-size:1.05rem">${r.dest.id} · ${esc(r.dest.name)}</div>` +
+      `<div class="big">${fmtM(r.total)} <span style="font-size:.9rem;font-weight:400;color:var(--mut)">· ±${fmtT(r.total / r.walkMps)}</span></div>` +
+      `<div class="msg" style="margin-top:2px">Jarak = panjang jalur sebenarnya di jaringan jalan OSM ` +
+      `(${r.pathNodes} simpul)${conn ? ", termasuk konektor putus-putus ke titik awal/bangunan" : ""}. Dihitung oleh Dijkstra di Python.</div>`;
   }
 
-  $("start").innerHTML = N.map(n =>
-    `<option value="${n}">${n} - ${LOC[n][0]}${isSafe(n) ? " (aman)" : ""}</option>`).join("");
-  $("start").value = DEFAULT_START;
+  function renderDirs() {
+    const ol = $("dirs");
+    if (!run.found || run.same) { ol.innerHTML = `<li class="empty"><span></span><span>—</span><span></span></li>`; return; }
+    ol.innerHTML = run.instr.map((s, k) =>
+      `<li data-k="${k}"><span class="ic">${ARROW[s.icon] || "•"}</span><span>${esc(s.text)}${s.steps ? " (tangga)" : ""}</span><span class="dm">${s.dist ? fmtM(s.dist) : ""}</span></li>`
+    ).join("");
+    ol.querySelectorAll("li").forEach(li => li.addEventListener("click", () => {
+      const s = run.instr[+li.dataset.k];
+      map.setView([s.lat, s.lon], Math.max(map.getZoom(), 18));
+    }));
+  }
 
-  buildGraph();
-  restart();
-}
+  function renderStepText() {
+    const ev = run.events, N = run.nodes;
+    if (idx === 0) {
+      $("msg").innerHTML = `<b>Inisialisasi:</b> jarak semua simpul = ∞, kecuali simpul asal ` +
+        `<b>#${run.start.osmId}</b> (titik jalan terdekat dari ${esc(START.label)}, ${Math.round(run.start.conn)} m) = 0.`;
+      return;
+    }
+    const e = ev[idx - 1];
+    let t = `Ambil <b>(${Math.round(e[1])}, #${N[e[0]][2]})</b> dari antrean` +
+      (e[3] ? ` <i>(${e[3]} entri basi dilewati)</i>` : "") + `.<br>Simpul ini ada di ${esc(e[6])}. `;
+    if (e[4]) t += `Terhubung ke lokasi aman → <b>kandidat terbaik</b>. `;
+    t += `Memeriksa ${e[5]} tetangga: <b>${e[7].length / 2}</b> jarak diperbarui.`;
+    if (idx === ev.length && run.found)
+      t += `<br><br><b>Selesai:</b> jarak yang di-pop ≥ total terbaik, sehingga tidak mungkin ada tujuan aman yang lebih dekat.`;
+    $("msg").innerHTML = t;
+  }
 
-boot();
+  function renderPQ() {
+    const st = stateAt(idx), arr = [];
+    for (let i = 0; i < st.dist.length; i++) if (st.dist[i] < Infinity && !st.done[i]) arr.push([st.dist[i], i]);
+    arr.sort((a, b) => a[0] - b[0]);
+    if (!arr.length) { $("pq").innerHTML = `<span class="empty">${idx === 0 ? "—" : "Kosong"}</span>`; return; }
+    const top = arr.slice(0, 8).map((x, k) =>
+      `<span class="chip ${k ? "" : "top"}">(${Math.round(x[0])}, #${run.nodes[x[1]][2]})</span>`).join("");
+    $("pq").innerHTML = top + (arr.length > 8 ? `<span class="chip more">+${arr.length - 8} lainnya</span>` : "");
+  }
+
+  function renderTable() {
+    const st = stateAt(idx), fin = idx === run.events.length;
+    const rows = LM.map(l => {
+      const loc = run.lmLocal[l.id];
+      const d = loc == null ? Infinity : st.dist[loc];
+      const isDest = fin && run.found && run.dest.id === l.id;
+      const src = l.source === "osm" ? `<span class="badge osm" title="${esc(l.osmName || "")}">OSM</span>`
+        : l.source === "manual" ? `<span class="badge">manual</span>`
+        : `<span class="badge est" title="Posisi perkiraan — belum cocok dengan nama di OSM. Aktifkan mode kalibrasi dan seret penanda.">perkiraan</span>`;
+      return `<tr class="${START.lmId === l.id ? "start" : ""} ${isDest ? "dest" : ""}">
+        <td>${l.id}</td><td>${esc(l.name)}</td>
+        <td>${d === Infinity ? "∞" : Math.round(d) + " m"}</td>
+        <td><input type="checkbox" data-safe="${l.id}" ${l.safe ? "checked" : ""} title="Tandai sebagai lokasi aman"></td>
+        <td>${src}</td></tr>`;
+    }).join("");
+    $("tb").innerHTML = `<tr><th>No</th><th>Lokasi</th><th>Jarak</th><th>Aman</th><th>Posisi</th></tr>${rows}`;
+  }
+
+  function renderCount() {
+    $("cnt").textContent = `Langkah ${idx} / ${run.events.length}`;
+    $("prev").disabled = idx === 0;
+    $("next").disabled = idx >= run.events.length;
+    $("end").disabled = idx >= run.events.length;
+  }
+
+  function renderAll() {
+    renderStartMarker(); renderRoute(); renderResult(); renderDirs();
+    renderStepText(); renderPQ(); renderTable(); renderCount(); drawExplore();
+  }
+
+  function renderStep() {
+    renderRoute(); renderResult(); renderStepText(); renderPQ(); renderTable(); renderCount(); drawExplore();
+  }
+
+  // ---------- Kontrol ----------
+  function goto(i) {
+    if (!run) return;
+    const wasFinal = idx === run.events.length;
+    idx = Math.max(0, Math.min(run.events.length, i));
+    renderStep();
+    if (wasFinal !== (idx === run.events.length)) renderMarkers();
+  }
+
+  function stopPlay() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = null; $("play").textContent = "Putar";
+  }
+
+  function play() {
+    if (!run) return;
+    if (raf) return stopPlay();
+    if (idx >= run.events.length) goto(0);
+    $("play").textContent = "Jeda";
+    let last = performance.now(), acc = 0;
+    const tick = now => {
+      acc += (now - last) / 1000 * SPEEDS[+$("spd").value]; last = now;
+      const k = Math.floor(acc);
+      if (k > 0) { acc -= k; goto(idx + k); }
+      if (idx >= run.events.length) return stopPlay();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  async function restart(fit) {
+    stopPlay();
+    if (!(await compute())) return;
+    if (fit) {
+      const pts = [[START.lat, START.lon]];
+      if (run.found) pts.push(...run.route, [run.dest.lat, run.dest.lon]);
+      map.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 18 });
+    }
+  }
+
+  function bind() {
+    $("start").addEventListener("change", e => {
+      if (e.target.value === "custom") return;
+      setStartLandmark(+e.target.value); restart(true);
+    });
+    $("reset").addEventListener("click", () => { stopPlay(); goto(0); });
+    $("prev").addEventListener("click", () => { stopPlay(); goto(idx - 1); });
+    $("next").addEventListener("click", () => { stopPlay(); goto(idx + 1); });
+    $("end").addEventListener("click", () => { stopPlay(); goto(run.events.length); });
+    $("play").addEventListener("click", play);
+    $("pick").addEventListener("click", () => {
+      picking = !picking;
+      $("pick").classList.toggle("on", picking);
+      map.getContainer().style.cursor = picking ? "crosshair" : "";
+    });
+    $("gps").addEventListener("click", () => {
+      if (!navigator.geolocation) return alert("Perangkat tidak mendukung geolokasi.");
+      navigator.geolocation.getCurrentPosition(
+        p => setStartPoint(p.coords.latitude, p.coords.longitude, "Lokasi saya"),
+        () => alert("Tidak bisa mengambil lokasi. Izinkan akses lokasi, atau gunakan 'Pilih di peta'."),
+        { enableHighAccuracy: true, timeout: 10000 });
+    });
+    $("calib").addEventListener("change", renderMarkers);
+    $("tb").addEventListener("change", e => {
+      const id = e.target.dataset && e.target.dataset.safe;
+      if (!id) return;
+      const l = LM.find(x => x.id === +id); l.safe = e.target.checked;
+      const s = lsGet("dijkstra-its:safe", {}); s[l.id] = l.safe; lsSet("dijkstra-its:safe", s);
+      restart(false);
+    });
+    $("export").addEventListener("click", () => {
+      const data = LM.map(l => ({ id: l.id, name: l.name, safe: l.safe, match: l.match,
+        lat: +l.lat.toFixed(6), lon: +l.lon.toFixed(6) }));
+      const blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = "landmarks.json"; a.click();
+    });
+    $("resetpos").addEventListener("click", () => {
+      try { localStorage.removeItem("dijkstra-its:pos"); localStorage.removeItem("dijkstra-its:safe"); } catch { /* */ }
+      location.reload();
+    });
+  }
+
+  // ---------- Boot ----------
+  function fail(html) {
+    $("loading").classList.add("err");
+    $("loadmsg").innerHTML = html;
+  }
+
+  async function boot() {
+    initMap();
+    bind();
+    if (location.protocol === "file:") {
+      return fail(`<b>Halaman dibuka dari berkas (file://).</b><br>Peta dan API tidak bisa jalan dari sini.<br><br>` +
+        `Jalankan <code>python serve.py</code> lalu buka <code>http://localhost:8000</code>, atau pakai versi yang sudah dideploy di Vercel.`);
+    }
+    try {
+      $("loadmsg").textContent = "Memuat data jalan di server…";
+      await loadData();
+      const nOsm = LM.filter(l => l.source === "osm").length;
+      $("srcinfo").innerHTML =
+        `Graf (Python): <b>${META.nodes.toLocaleString("id")}</b> simpul, <b>${META.edges.toLocaleString("id")}</b> ruas jalan kaki ` +
+        `dari OpenStreetMap, bobot = jarak haversine antar titik OSM. Posisi lokasi: ${nOsm}/${LM.length} cocok dengan nama di OSM` +
+        (nOsm < LM.length ? `; sisanya <b>perkiraan</b> — aktifkan mode kalibrasi, seret penanda ke tempat yang benar, lalu <i>Ekspor posisi</i>.` : ".");
+      fillSelect();
+      setStartLandmark(1);
+      $("loading").classList.add("hide");
+      await restart(true);
+    } catch (e) {
+      fail(`<b>Gagal memuat data.</b><br>${esc(e.message)}<br><br>` +
+        `Pastikan <code>api/_data/osm-its.json</code> ada (jalankan <code>python scripts/fetch_osm.py</code>) lalu deploy ulang / jalankan ulang <code>python serve.py</code>.`);
+    }
+  }
+
+  boot();
+})();

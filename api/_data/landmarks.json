@@ -1,0 +1,146 @@
+[
+ {
+  "id": 1,
+  "name": "Teknik Informatika",
+  "safe": false,
+  "match": "informatika",
+  "lat": -7.283392,
+  "lon": 112.796996
+ },
+ {
+  "id": 2,
+  "name": "Gedung Robotika",
+  "safe": false,
+  "match": "robotika",
+  "lat": -7.282328,
+  "lon": 112.797855
+ },
+ {
+  "id": 3,
+  "name": "Sirkuit ITS",
+  "safe": true,
+  "match": "sirkuit",
+  "lat": -7.278176,
+  "lon": 112.798713
+ },
+ {
+  "id": 4,
+  "name": "Parkiran Teknik Transportasi Laut",
+  "safe": false,
+  "match": "transportasi laut|parkir.*(kelautan|perkapalan|laut)",
+  "lat": -7.28616,
+  "lon": 112.79485
+ },
+ {
+  "id": 5,
+  "name": "Perpustakaan",
+  "safe": false,
+  "match": "perpustakaan",
+  "lat": -7.281306,
+  "lon": 112.793991
+ },
+ {
+  "id": 6,
+  "name": "Perumahan Blok U",
+  "safe": false,
+  "match": "blok u",
+  "lat": -7.276792,
+  "lon": 112.794206
+ },
+ {
+  "id": 7,
+  "name": "Teknik Material Metalurgi",
+  "safe": false,
+  "match": "metalurgi|teknik material",
+  "lat": -7.283392,
+  "lon": 112.79485
+ },
+ {
+  "id": 8,
+  "name": "Infinits",
+  "safe": false,
+  "match": "infinits",
+  "lat": -7.279773,
+  "lon": 112.79206
+ },
+ {
+  "id": 9,
+  "name": "Tower 2",
+  "safe": false,
+  "match": "tower (2|ii)\\b",
+  "lat": -7.277963,
+  "lon": 112.79485
+ },
+ {
+  "id": 10,
+  "name": "Tower 1",
+  "safe": false,
+  "match": "tower (1|i)\\b",
+  "lat": -7.278283,
+  "lon": 112.794206
+ },
+ {
+  "id": 11,
+  "name": "Kantin Pusat",
+  "safe": false,
+  "match": "kantin pusat",
+  "lat": -7.282328,
+  "lon": 112.795279
+ },
+ {
+  "id": 12,
+  "name": "Stadion ITS",
+  "safe": true,
+  "match": "stadion",
+  "lat": -7.285053,
+  "lon": 112.790922
+ },
+ {
+  "id": 13,
+  "name": "Asrama ITS",
+  "safe": false,
+  "match": "asrama",
+  "lat": -7.288076,
+  "lon": 112.789913
+ },
+ {
+  "id": 14,
+  "name": "Teknik Kimia",
+  "safe": false,
+  "match": "teknik kimia",
+  "lat": -7.279241,
+  "lon": 112.796781
+ },
+ {
+  "id": 15,
+  "name": "Gedung Rektorat",
+  "safe": false,
+  "match": "rektorat",
+  "lat": -7.280518,
+  "lon": 112.792703
+ },
+ {
+  "id": 16,
+  "name": "Masjid Manarul Ilmi",
+  "safe": false,
+  "match": "manarul ilmi",
+  "lat": -7.282008,
+  "lon": 112.791652
+ },
+ {
+  "id": 17,
+  "name": "Taman Alumni",
+  "safe": true,
+  "match": "taman alumni",
+  "lat": -7.282647,
+  "lon": 112.792811
+ },
+ {
+  "id": 18,
+  "name": "Graha ITS",
+  "safe": false,
+  "match": "graha",
+  "lat": -7.283392,
+  "lon": 112.790343
+ }
+]
