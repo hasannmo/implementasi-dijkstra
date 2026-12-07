@@ -7,7 +7,7 @@
 
   const SPEEDS = [0, 15, 50, 150, 500, 2000]; // langkah (pop) per detik
   const ITS_CENTER = [-7.2822, 112.7950];
-  const RAMP = ["#5ec8e5", "#4aa3e8", "#4a7ee0", "#6a63d6", "#8f4fc4", "#b13fa6"];
+  const RAMP = ["#4fc3c9", "#28969e", "#0a6873", "#1a4d66", "#242d60", "#301259"];
   const ARROW = {
     start: "●", straight: "↑", "slight-right": "↗", right: "→", "sharp-right": "↘",
     "slight-left": "↖", left: "←", "sharp-left": "↙", arrive: "⚑"
@@ -182,7 +182,7 @@
 
     if (idx < ev.length) {
       const st = stateAt(idx);
-      ctx.globalAlpha = 1; ctx.fillStyle = "#e8890c"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1;
+      ctx.globalAlpha = 1; ctx.fillStyle = "#f5b82e"; ctx.strokeStyle = "#0f2d40"; ctx.lineWidth = 1.2;
       for (let i = 0; i < st.dist.length; i++) {
         if (st.dist[i] === Infinity || st.done[i]) continue;
         const p = P(i);
@@ -190,7 +190,7 @@
       }
       if (idx > 0) {
         const c = P(ev[idx - 1][0]);
-        ctx.strokeStyle = "#e8890c"; ctx.lineWidth = 3;
+        ctx.strokeStyle = "#f5b82e"; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(c.x, c.y, 9, 0, 6.2832); ctx.stroke();
       }
     }
@@ -202,9 +202,9 @@
     layers.route.forEach(l => l.remove()); layers.route = [];
     if (!run || !run.found || idx < run.events.length || run.same) return;
     const ll = run.route, dest = run.dest;
-    layers.route.push(L.polyline(ll, { color: "#fff", weight: 10, opacity: 0.95, lineJoin: "round" }).addTo(map));
-    layers.route.push(L.polyline(ll, { color: "#d32f2f", weight: 5, opacity: 1, lineJoin: "round" }).addTo(map));
-    const dash = { color: "#d32f2f", weight: 3, dashArray: "2 7", opacity: 0.9 };
+    layers.route.push(L.polyline(ll, { color: "#f2f2f2", weight: 10, opacity: 0.95, lineJoin: "round" }).addTo(map));
+    layers.route.push(L.polyline(ll, { color: "#731616", weight: 5, opacity: 1, lineJoin: "round" }).addTo(map));
+    const dash = { color: "#731616", weight: 3, dashArray: "2 7", opacity: 0.9 };
     if (run.start.conn > 3) layers.route.push(L.polyline([[START.lat, START.lon], ll[0]], dash).addTo(map));
     if (dest.conn > 3) layers.route.push(L.polyline([ll[ll.length - 1], [dest.lat, dest.lon]], dash).addTo(map));
   }

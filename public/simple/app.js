@@ -122,6 +122,7 @@ function buildGraph() {
   }
 
   el.nodes = {};
+  el.nodeGroup = {};
   el.dist = {};
   for (const n of N) {
     const [x, y] = POS[n];
@@ -134,6 +135,7 @@ function buildGraph() {
     svgEl("title", {}, c).textContent = `${n} - ${LOC[n][0]}${isSafe(n) ? " (aman)" : ""}`;
 
     svgEl("text", { x, y }, g).textContent = n;
+    el.nodeGroup[n] = g;
     el.nodes[n] = c;
     el.dist[n] = svgEl("text", { class: "dl", x, y: y - 26 });
   }
@@ -159,8 +161,12 @@ function renderGraph(s) {
   for (let k = 0; k < path.length - 1; k++) {
     el.edges[`${path[k]}-${path[k + 1]}`]?.setAttribute("class", "edge on");
   }
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   for (const n of N) {
-    el.nodes[n].setAttribute("fill", nodeColor(n, s));
+    const fill = nodeColor(n, s);
+    el.nodes[n].setAttribute("fill", fill);
+    const darkText = fill === "var(--cur)" || (!isDark && fill === "var(--bd)") || (isDark && fill === "var(--safe)");
+    el.nodeGroup[n].setAttribute("class", darkText ? "n ink" : "n");
     el.dist[n].textContent = s.dist[n] < Infinity ? s.dist[n] : "";
   }
 }
@@ -245,6 +251,8 @@ function bindControls() {
   $("prev").onclick   = () => { stopPlay(); go(-1); };
   $("play").onclick   = () => timer ? stopPlay() : startPlay();
   $("spd").oninput    = () => { if (timer) { stopPlay(); startPlay(); } };
+  new MutationObserver(() => { if (steps.length) renderGraph(steps[idx]); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 }
 
 async function boot() {

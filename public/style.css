@@ -39,8 +39,8 @@
   gap: 8px;
   padding: 8px 14px;
   border-radius: var(--r-pill);
-  background: var(--accent-frontier);
-  color: #ffffff;
+  background: #f5b82e;
+  color: #0f2d40;
   font-size: 12.5px;
   font-weight: 600;
   box-shadow: var(--shadow-md);
@@ -192,25 +192,25 @@
   font-family: var(--font-mono);
   font-weight: 600;
   font-size: 11.5px;
-  color: #ffffff;
-  background: #475a6e;
-  border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.38);
+  color: #f2f2f2;
+  background: #0f2d40;
+  border: 2px solid #f2f2f2;
+  box-shadow: 0 2px 6px rgba(15, 45, 64, 0.38);
 }
 
 .pin.safe {
-  background: #0d9464;
+  background: #0a6873;
 }
 
 .pin.start {
-  background: #1d5fd6;
+  background: #301259;
   width: 30px;
   height: 30px;
   font-size: 13px;
 }
 
 .pin.dest {
-  outline: 3px solid #0d9464;
+  outline: 3px solid #4fc3c9;
   outline-offset: 2px;
 }
 

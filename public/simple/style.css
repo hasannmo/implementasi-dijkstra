@@ -81,8 +81,12 @@ svg#svg {
   font-weight: 600;
   text-anchor: middle;
   dominant-baseline: central;
-  fill: #ffffff;
+  fill: #f2f2f2;
   pointer-events: none;
+}
+
+.n.ink text {
+  fill: #0f2d40;
 }
 
 .mapwrap .legend {
