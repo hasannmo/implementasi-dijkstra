@@ -160,6 +160,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, sz.x, sz.y);
     if (!run || !run.nodes) return;
+    if (run.found && idx >= run.events.length) return;
 
     const ev = run.events, N = run.nodes, P = i => map.latLngToContainerPoint([N[i][0], N[i][1]]);
     const maxD = run.maxD || ev.reduce((m, e) => Math.max(m, e[1]), 1);
@@ -202,9 +203,9 @@
     layers.route.forEach(l => l.remove()); layers.route = [];
     if (!run || !run.found || idx < run.events.length || run.same) return;
     const ll = run.route, dest = run.dest;
-    layers.route.push(L.polyline(ll, { color: "#f2f2f2", weight: 10, opacity: 0.95, lineJoin: "round" }).addTo(map));
-    layers.route.push(L.polyline(ll, { color: "#731616", weight: 5, opacity: 1, lineJoin: "round" }).addTo(map));
-    const dash = { color: "#731616", weight: 3, dashArray: "2 7", opacity: 0.9 };
+    layers.route.push(L.polyline(ll, { color: "#f2f2f2", weight: 12, opacity: 1, lineJoin: "round" }).addTo(map));
+    layers.route.push(L.polyline(ll, { color: "#d62828", weight: 7, opacity: 1, lineJoin: "round" }).addTo(map));
+    const dash = { color: "#d62828", weight: 4, dashArray: "4 7", opacity: 1 };
     if (run.start.conn > 3) layers.route.push(L.polyline([[START.lat, START.lon], ll[0]], dash).addTo(map));
     if (dest.conn > 3) layers.route.push(L.polyline([ll[ll.length - 1], [dest.lat, dest.lon]], dash).addTo(map));
   }
