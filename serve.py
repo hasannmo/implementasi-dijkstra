@@ -59,10 +59,11 @@ class H(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("PORT", 8000))
+    host = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"
     print("Memuat data… ", end="", flush=True)
     _lib.state()
     print("siap.")
-    print(f"  - Versi Peta Nyata (OSM): http://localhost:{port}/")
-    print(f"  - Versi Graf Sederhana  : http://localhost:{port}/simple/")
-    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
+    print(f"  - Versi Peta Nyata (OSM): http://{host}:{port}/")
+    print(f"  - Versi Graf Sederhana  : http://{host}:{port}/simple/")
+    ThreadingHTTPServer((host, port), H).serve_forever()
